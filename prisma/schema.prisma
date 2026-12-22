@@ -1,0 +1,47 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+model Transaction {
+  id                    String   @id @default(cuid())
+  type                  String   // "EXPENSE" | "INCOME"
+  originalAmount        Decimal
+  originalCurrency      String   // ISO 4217 code, e.g. "USD", "MYR", "SGD"
+  transactionDate       String   // YYYY-MM-DD
+  category              String   // Normalized English category
+  description           String   // Clean English description
+  defaultCurrencyAmount Decimal
+  appliedFxRate         Decimal
+  fxRateDate            String   // Actual business date returned by FX provider (YYYY-MM-DD)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@index([transactionDate])
+  @@index([type])
+  @@index([category])
+  @@index([originalCurrency])
+}
+
+model FxRateCache {
+  id             String   @id @default(cuid())
+  requestedDate  String   // YYYY-MM-DD
+  baseCurrency   String   // ISO 4217
+  targetCurrency String   // ISO 4217
+  rate           Decimal
+  effectiveDate  String   // Actual business date after weekend/holiday fallback (YYYY-MM-DD)
+  fetchedAt      DateTime @default(now())
+
+  @@unique([requestedDate, baseCurrency, targetCurrency])
+  @@index([baseCurrency, targetCurrency, effectiveDate])
+}

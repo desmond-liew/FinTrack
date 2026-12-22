@@ -5,13 +5,13 @@ Each milestone is designed to be independently runnable, verifiable, committed, 
 ---
 
 ## Milestone 1: Project Scaffolding, Database Schema & Responsive Shell
-- [ ] Bootstrap Next.js (App Router) + TypeScript + Tailwind CSS in the repository root.
-- [ ] Install core dependencies (`prisma`, `@prisma/client`, `decimal.js`, `recharts`, `papaparse`, `lucide-react`, `@google/genai` or `@google/generative-ai`, `zod`).
-- [ ] Configure Prisma with SQLite and create the schema (`AppSetting`, `Transaction`, `FxRateCache`).
-- [ ] Run initial Prisma migration and generate Prisma client.
-- [ ] Build the mobile-first responsive shell: left sidebar on desktop (`>= 768px`), bottom navigation bar on mobile (`< 768px`), zero horizontal overflow.
-- [ ] Add placeholder routes (`Dashboard`, `Transactions`, `Import CSV`, `Reports`, `Settings`).
-- [ ] **Verify:** `npm run build` passes and layout responds cleanly at desktop and mobile viewports.
+- [x] Bootstrap Next.js (App Router) + TypeScript + Tailwind CSS in the repository root.
+- [x] Install core dependencies (`prisma`, `@prisma/client`, `decimal.js`, `recharts`, `papaparse`, `lucide-react`, `@google/genai` or `@google/generative-ai`, `zod`).
+- [x] Configure Prisma with SQLite and create the schema (`AppSetting`, `Transaction`, `FxRateCache`).
+- [x] Run initial Prisma migration and generate Prisma client.
+- [x] Build the mobile-first responsive shell: left sidebar on desktop (`>= 768px`), bottom navigation bar on mobile (`< 768px`), zero horizontal overflow.
+- [x] Add placeholder routes (`Dashboard`, `Transactions`, `Import CSV`, `Reports`, `Settings`).
+- [x] **Verify:** `npm run build` passes and layout responds cleanly at desktop and mobile viewports.
 
 ## Milestone 2: Historical FX Engine, Decimal Utilities & Global Settings
 - [ ] Implement `decimal.js` financial math helper library (rounding, FX conversion, safe parsing/formatting).
