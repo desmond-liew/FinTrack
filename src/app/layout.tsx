@@ -7,6 +7,16 @@ export const metadata: Metadata = {
   title: "FinTrack — Multi-Currency Finance & Reporting",
   description:
     "High-precision multi-currency personal finance tracker with historical FX conversion, BYOK Gemini AI parsing, and A4 print-ready reports.",
+  applicationName: "FinTrack",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/icon.svg", type: "image/svg+xml" }],
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "FinTrack",
+  },
 };
 
 export const viewport: Viewport = {

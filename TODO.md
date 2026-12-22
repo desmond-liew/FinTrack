@@ -43,15 +43,15 @@ Each milestone is designed to be independently runnable, verifiable, committed, 
 - [x] **Verify:** Import multi-format sample CSVs using both AI auto-mapping and manual mapping; confirm duplicate warnings and exact FX conversion.
 
 ## Milestone 6: Multi-Period Reports, Analytics Graphs & Ephemeral Currency Switcher
-- [ ] Build `/api/reports` with period filtering (`Monthly`, `Quarterly`, `Yearly`, `Custom Date Range`) and optional read-only `?currency=` override using exact `transactionDate` historical FX rates.
-- [ ] Build the Reports page with adaptive chart granularity (Recharts category breakdown + income/expense trend charts) and `decimal.js` KPI cards (`Total Income`, `Total Expense`, `Net Balance`).
-- [ ] Add the **Ephemeral Report Currency Switcher** backed strictly by React local state (`useState`) that never mutates the Global Default Currency and resets upon navigating away.
-- [ ] **Verify:** Switch periods and report currency (e.g., `MYR → JPY`), verify charts and KPIs update accurately, and confirm navigating away resets to the Global Default Currency.
+- [x] Build `/api/reports` with period filtering (`Monthly`, `Quarterly`, `Yearly`, `Custom Date Range`) and optional read-only `?currency=` override using exact `transactionDate` historical FX rates.
+- [x] Build the Reports page with adaptive chart granularity (Recharts category breakdown + income/expense trend charts) and `decimal.js` KPI cards (`Total Income`, `Total Expense`, `Net Balance`).
+- [x] Add the **Ephemeral Report Currency Switcher** backed strictly by React local state (`useState`) that never mutates the Global Default Currency and resets upon navigating away.
+- [x] **Verify:** Switch periods and report currency (e.g., `MYR → JPY`), verify charts and KPIs update accurately, and confirm navigating away resets to the Global Default Currency.
 
 ## Milestone 7: Print-Ready A4 Statements, PWA Configuration & Final Polish
-- [ ] Implement `@media print` CSS forcing a clean A4 desktop-width financial statement layout (hiding navigation/buttons while preserving period header, reporting currency, KPIs, charts, and itemized FX ledger table).
-- [ ] Add one-click **"Print / Export PDF"** button on the Reports page.
-- [ ] Configure PWA `manifest.json`, theme/viewport metadata, and app icons.
-- [ ] Perform end-to-end QA across desktop, mobile (checking zero horizontal overflow), no-key graceful degradation, and print preview.
-- [ ] Update `README.md` with final setup instructions, environment details, and verification notes.
-- [ ] **Verify:** `npm run build` succeeds cleanly with zero TypeScript/lint errors; PWA manifest validates; A4 print preview renders cleanly from both desktop and mobile viewports.
+- [x] Implement `@media print` CSS forcing a clean A4 desktop-width financial statement layout (hiding navigation/buttons while preserving period header, reporting currency, KPIs, charts, and itemized FX ledger table).
+- [x] Add one-click **"Print / Export PDF"** button on the Reports page.
+- [x] Configure PWA `manifest.json` (`src/app/manifest.ts`), theme/viewport metadata, and crisp SVG app icons (`public/icon.svg`, `public/icon-maskable.svg`).
+- [x] Perform end-to-end QA across desktop, mobile (checking zero horizontal overflow), no-key graceful degradation, and print preview.
+- [x] Update `README.md` with final setup instructions, feature demo guide, and Vercel + Cloud Postgres deployment guide.
+- [x] **Verify:** `npm run build` succeeds cleanly with zero TypeScript/lint errors; PWA manifest validates; A4 print preview renders cleanly from both desktop and mobile viewports.

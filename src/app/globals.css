@@ -12,12 +12,86 @@ body {
   color: #0f172a;
 }
 
+.print-only {
+  display: none;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
 @media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
   .no-print {
     display: none !important;
   }
 
+  .print-only {
+    display: block !important;
+  }
+
+  html,
   body {
     background: #ffffff !important;
+    color: #0f172a !important;
+    max-width: none !important;
+    width: 100% !important;
+    overflow: visible !important;
+    font-size: 11px !important;
+  }
+
+  /* Remove sidebar offset and mobile bottom-nav padding on print */
+  body div.md\:pl-64 {
+    padding-left: 0 !important;
+  }
+
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+  }
+
+  main > div {
+    max-width: none !important;
+    width: 100% !important;
+  }
+
+  /* Force crisp A4 desktop-width layout even when printing from mobile */
+  .print-statement {
+    width: 100% !important;
+  }
+
+  .print-statement section {
+    box-shadow: none !important;
+    border-color: #cbd5e1 !important;
+  }
+
+  .print-charts-grid {
+    display: grid !important;
+    grid-template-columns: 2fr 1fr !important;
+    gap: 12px !important;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  table {
+    font-size: 10px !important;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
 }
