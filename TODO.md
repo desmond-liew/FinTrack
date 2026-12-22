@@ -36,11 +36,11 @@ Each milestone is designed to be independently runnable, verifiable, committed, 
 - [x] **Verify:** Test EN/ZH/MS inputs, confirm Enter opens preview (does not write to DB), verify edits recalculate live, and verify graceful degradation when no API key is set.
 
 ## Milestone 5: Universal Bank CSV Importer (AI Auto-Mapping & Manual Fallback)
-- [ ] Integrate PapaParse file upload and column inspection UI.
-- [ ] Build `/api/ai/map-csv` sending *only* CSV headers and the first 5 sample rows to Gemini to suggest column mappings (`Date`, `Description`, `Amount / Debit / Credit`, `Type`, `Currency`).
-- [ ] Build full manual column-mapping dropdowns so importing works 100% without a Gemini API key.
-- [ ] Implement duplicate detection warnings, editable import preview table, and `/api/import/csv` batch import with historical FX conversion.
-- [ ] **Verify:** Import multi-format sample CSVs using both AI auto-mapping and manual mapping; confirm duplicate warnings and exact FX conversion.
+- [x] Integrate PapaParse file upload and column inspection UI.
+- [x] Build `/api/ai/map-csv` sending *only* CSV headers and the first 5 sample rows to Gemini to suggest column mappings (`Date`, `Description`, `Amount / Debit / Credit`, `Type`, `Currency`).
+- [x] Build full manual column-mapping dropdowns so importing works 100% without a Gemini API key.
+- [x] Implement duplicate detection warnings, editable import preview table, and `/api/import/csv` batch import with historical FX conversion.
+- [x] **Verify:** Import multi-format sample CSVs using both AI auto-mapping and manual mapping; confirm duplicate warnings and exact FX conversion.
 
 ## Milestone 6: Multi-Period Reports, Analytics Graphs & Ephemeral Currency Switcher
 - [ ] Build `/api/reports` with period filtering (`Monthly`, `Quarterly`, `Yearly`, `Custom Date Range`) and optional read-only `?currency=` override using exact `transactionDate` historical FX rates.
