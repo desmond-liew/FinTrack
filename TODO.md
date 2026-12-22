@@ -14,12 +14,12 @@ Each milestone is designed to be independently runnable, verifiable, committed, 
 - [x] **Verify:** `npm run build` passes and layout responds cleanly at desktop and mobile viewports.
 
 ## Milestone 2: Historical FX Engine, Decimal Utilities & Global Settings
-- [ ] Implement `decimal.js` financial math helper library (rounding, FX conversion, safe parsing/formatting).
-- [ ] Implement the Historical FX Engine (`YYYY-MM-DD` lookup via Frankfurter API, identity rule, future-date clamping, weekend/holiday fallback, SQLite caching in `FxRateCache`).
-- [ ] Build `/api/fx` and `/api/settings` endpoints (default Global Default Currency: `MYR`).
-- [ ] Implement atomic backend recalculation of all transactions when the Global Default Currency changes.
-- [ ] Build the top-right Global Default Currency selector and BYOK Gemini API Key Manager modal (`localStorage` → `x-gemini-api-key` header, `.env` fallback status indicator).
-- [ ] **Verify:** Unit/API checks confirm cached FX lookups, weekend fallback, future-date clamping, and accurate `decimal.js` recalculation.
+- [x] Implement `decimal.js` financial math helper library (rounding, FX conversion, safe parsing/formatting).
+- [x] Implement the Historical FX Engine (`YYYY-MM-DD` lookup via Frankfurter API, identity rule, future-date clamping, weekend/holiday fallback, SQLite caching in `FxRateCache`).
+- [x] Build `/api/fx` and `/api/settings` endpoints (default Global Default Currency: `MYR`).
+- [x] Implement atomic backend recalculation of all transactions when the Global Default Currency changes.
+- [x] Build the top-right Global Default Currency selector and BYOK Gemini API Key Manager modal (`localStorage` → `x-gemini-api-key` header, `.env` fallback status indicator).
+- [x] **Verify:** Unit/API checks confirm cached FX lookups, weekend fallback, future-date clamping, and accurate `decimal.js` recalculation.
 
 ## Milestone 3: Manual Transaction CRUD & One-Click Sample Demo Data
 - [ ] Build `/api/transactions` (`GET`, `POST`) and `/api/transactions/[id]` (`GET`, `PATCH`, `DELETE`) with server-side FX resolution and Zod validation.

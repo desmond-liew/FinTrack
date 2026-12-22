@@ -1,0 +1,202 @@
+"use client";
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
+import { BYOK_STORAGE_KEY } from "@/lib/byok";
+import { DEFAULT_CURRENCY } from "@/lib/constants";
+
+interface Notice {
+  type: "success" | "error";
+  text: string;
+}
+
+interface AppContextValue {
+  defaultCurrency: string;
+  isLoadingSettings: boolean;
+  isUpdatingCurrency: boolean;
+  transactionCount: number;
+  cachedRatesCount: number;
+  currencyVersion: number;
+  byokKey: string;
+  serverKeyConfigured: boolean;
+  aiStatus: "byok" | "env" | "none";
+  isByokModalOpen: boolean;
+  openByokModal: () => void;
+  closeByokModal: () => void;
+  saveByokKey: (key: string) => void;
+  clearByokKey: () => void;
+  changeDefaultCurrency: (nextCurrency: string) => Promise<boolean>;
+  refreshSettings: () => Promise<void>;
+  notice: Notice | null;
+  dismissNotice: () => void;
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [defaultCurrency, setDefaultCurrency] = useState<string>(DEFAULT_CURRENCY);
+  const [isLoadingSettings, setIsLoadingSettings] = useState(true);
+  const [isUpdatingCurrency, setIsUpdatingCurrency] = useState(false);
+  const [transactionCount, setTransactionCount] = useState(0);
+  const [cachedRatesCount, setCachedRatesCount] = useState(0);
+  const [currencyVersion, setCurrencyVersion] = useState(0);
+
+  const [byokKey, setByokKey] = useState("");
+  const [serverKeyConfigured, setServerKeyConfigured] = useState(false);
+  const [isByokModalOpen, setIsByokModalOpen] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+
+  const showNotice = useCallback((type: "success" | "error", text: string) => {
+    setNotice({ type, text });
+  }, []);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  const refreshSettings = useCallback(async () => {
+    try {
+      const res = await fetch("/api/settings", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        defaultCurrency: string;
+        serverKeyConfigured: boolean;
+        transactionCount: number;
+        cachedRatesCount: number;
+      };
+      setDefaultCurrency(data.defaultCurrency);
+      setServerKeyConfigured(data.serverKeyConfigured);
+      setTransactionCount(data.transactionCount);
+      setCachedRatesCount(data.cachedRatesCount);
+    } finally {
+      setIsLoadingSettings(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem(BYOK_STORAGE_KEY) ?? "";
+      setByokKey(stored);
+    } catch {
+      // Ignore storage access errors in restricted browsing modes.
+    }
+    void refreshSettings();
+  }, [refreshSettings]);
+
+  const saveByokKey = useCallback(
+    (key: string) => {
+      const trimmed = key.trim();
+      setByokKey(trimmed);
+      try {
+        if (trimmed) {
+          window.localStorage.setItem(BYOK_STORAGE_KEY, trimmed);
+          showNotice("success", "Gemini API key saved in browser localStorage.");
+        } else {
+          window.localStorage.removeItem(BYOK_STORAGE_KEY);
+          showNotice("success", "Gemini API key cleared from browser.");
+        }
+      } catch {
+        showNotice("error", "Could not access localStorage in this browser.");
+      }
+    },
+    [showNotice]
+  );
+
+  const clearByokKey = useCallback(() => {
+    saveByokKey("");
+  }, [saveByokKey]);
+
+  const changeDefaultCurrency = useCallback(
+    async (nextCurrency: string): Promise<boolean> => {
+      if (nextCurrency === defaultCurrency) return true;
+      setIsUpdatingCurrency(true);
+      try {
+        const res = await fetch("/api/settings", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ defaultCurrency: nextCurrency }),
+        });
+        const data = (await res.json()) as {
+          defaultCurrency?: string;
+          recalculatedCount?: number;
+          error?: string;
+        };
+
+        if (!res.ok || !data.defaultCurrency) {
+          showNotice(
+            "error",
+            data.error ?? "Failed to update Global Default Currency."
+          );
+          return false;
+        }
+
+        setDefaultCurrency(data.defaultCurrency);
+        setCurrencyVersion((v) => v + 1);
+        void refreshSettings();
+
+        const count = data.recalculatedCount ?? 0;
+        showNotice(
+          "success",
+          count > 0
+            ? `Default currency updated to ${data.defaultCurrency}. Recalculated ${count} transaction(s) using historical FX rates.`
+            : `Default currency updated to ${data.defaultCurrency}.`
+        );
+        return true;
+      } catch {
+        showNotice("error", "Network error while updating default currency.");
+        return false;
+      } finally {
+        setIsUpdatingCurrency(false);
+      }
+    },
+    [defaultCurrency, refreshSettings, showNotice]
+  );
+
+  const aiStatus: "byok" | "env" | "none" = byokKey
+    ? "byok"
+    : serverKeyConfigured
+      ? "env"
+      : "none";
+
+  return (
+    <AppContext.Provider
+      value={{
+        defaultCurrency,
+        isLoadingSettings,
+        isUpdatingCurrency,
+        transactionCount,
+        cachedRatesCount,
+        currencyVersion,
+        byokKey,
+        serverKeyConfigured,
+        aiStatus,
+        isByokModalOpen,
+        openByokModal: () => setIsByokModalOpen(true),
+        closeByokModal: () => setIsByokModalOpen(false),
+        saveByokKey,
+        clearByokKey,
+        changeDefaultCurrency,
+        refreshSettings,
+        notice,
+        dismissNotice: () => setNotice(null),
+      }}
+    >
+      {children}
+    </AppContext.Provider>
+  );
+}
+
+export function useAppContext() {
+  const ctx = useContext(AppContext);
+  if (!ctx) {
+    throw new Error("useAppContext must be used inside AppProvider");
+  }
+  return ctx;
+}

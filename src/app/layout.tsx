@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { AppProvider } from "@/components/AppContext";
 import { AppShell } from "@/components/AppShell";
 import "./globals.css";
 
@@ -22,7 +23,9 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="antialiased">
-        <AppShell>{children}</AppShell>
+        <AppProvider>
+          <AppShell>{children}</AppShell>
+        </AppProvider>
       </body>
     </html>
   );
