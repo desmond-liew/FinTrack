@@ -1,3 +1,6 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeftRight,
@@ -7,6 +10,10 @@ import {
   Sparkles,
   Upload,
 } from "lucide-react";
+import { computeNetBalance, formatMoney, sumAmounts } from "@/lib/decimal";
+import type { SerializedTransaction } from "@/lib/transactions";
+import { useAppContext } from "@/components/AppContext";
+import { DemoDataControls } from "@/components/DemoDataControls";
 
 const CARDS = [
   {
@@ -44,6 +51,43 @@ const CARDS = [
 ];
 
 export default function DashboardPage() {
+  const { defaultCurrency, currencyVersion, transactionCount } = useAppContext();
+  const [totalIncome, setTotalIncome] = useState("0.00");
+  const [totalExpense, setTotalExpense] = useState("0.00");
+  const [netBalance, setNetBalance] = useState("0.00");
+  const [loadedCount, setLoadedCount] = useState(0);
+
+  const loadSummary = useCallback(async () => {
+    try {
+      const res = await fetch("/api/transactions", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        transactions?: SerializedTransaction[];
+      };
+      const rows = data.transactions ?? [];
+      const income = sumAmounts(
+        rows
+          .filter((tx) => tx.type === "INCOME")
+          .map((tx) => tx.defaultCurrencyAmount)
+      );
+      const expense = sumAmounts(
+        rows
+          .filter((tx) => tx.type === "EXPENSE")
+          .map((tx) => tx.defaultCurrencyAmount)
+      );
+      setTotalIncome(income);
+      setTotalExpense(expense);
+      setNetBalance(computeNetBalance(income, expense));
+      setLoadedCount(rows.length);
+    } catch {
+      // Keep zeroed KPIs cleanly if network fails.
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadSummary();
+  }, [loadSummary, currencyVersion, transactionCount]);
+
   return (
     <div className="space-y-6">
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -51,7 +95,7 @@ export default function DashboardPage() {
           <div className="min-w-0 max-w-2xl">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 text-xs font-medium text-teal-800">
               <Sparkles className="h-3.5 w-3.5" />
-              FinTrack Foundation Ready
+              FinTrack Ledger Ready
             </span>
             <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
               Multi-Currency Financial Precision
@@ -64,6 +108,9 @@ export default function DashboardPage() {
               </code>{" "}
               arithmetic, and optional BYOK Gemini AI automation.
             </p>
+            <div className="mt-4">
+              <DemoDataControls onChanged={loadSummary} compact />
+            </div>
           </div>
           <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
             <Globe2 className="h-5 w-5 shrink-0 text-teal-700" />
@@ -71,32 +118,53 @@ export default function DashboardPage() {
               <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
                 Default Base
               </p>
-              <p className="font-semibold text-slate-900">MYR (Planned)</p>
+              <p className="font-semibold text-slate-900">{defaultCurrency}</p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Summary KPI Placeholders */}
+      {/* Summary KPI Cards */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {[
-          { label: "Total Income", value: "0.00", note: "Awaiting transactions" },
-          { label: "Total Expense", value: "0.00", note: "Awaiting transactions" },
-          { label: "Net Balance", value: "0.00", note: "Exact decimal math" },
-        ].map((kpi) => (
-          <div
-            key={kpi.label}
-            className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+            Total Income
+          </p>
+          <p className="mt-2 text-2xl font-semibold tabular-nums text-emerald-700">
+            {formatMoney(totalIncome, defaultCurrency)}
+          </p>
+          <p className="mt-1 text-xs text-slate-400">
+            {loadedCount > 0
+              ? `Across ${loadedCount} record(s)`
+              : "No transactions yet"}
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+            Total Expense
+          </p>
+          <p className="mt-2 text-2xl font-semibold tabular-nums text-rose-700">
+            {formatMoney(totalExpense, defaultCurrency)}
+          </p>
+          <p className="mt-1 text-xs text-slate-400">
+            Historical FX per transaction date
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+            Net Balance
+          </p>
+          <p
+            className={`mt-2 text-2xl font-semibold tabular-nums ${
+              netBalance.startsWith("-") ? "text-rose-700" : "text-slate-900"
+            }`}
           >
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
-              {kpi.label}
-            </p>
-            <p className="mt-2 text-2xl font-semibold tabular-nums text-slate-900">
-              {kpi.value}
-            </p>
-            <p className="mt-1 text-xs text-slate-400">{kpi.note}</p>
-          </div>
-        ))}
+            {formatMoney(netBalance, defaultCurrency)}
+          </p>
+          <p className="mt-1 text-xs text-slate-400">Exact decimal.js math</p>
+        </div>
       </section>
 
       {/* Module Navigation Grid */}

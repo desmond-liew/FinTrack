@@ -11,6 +11,7 @@ import {
 import { SUPPORTED_CURRENCIES } from "@/lib/constants";
 import { convertAmount, formatMoney } from "@/lib/decimal";
 import { useAppContext } from "@/components/AppContext";
+import { DemoDataControls } from "@/components/DemoDataControls";
 
 interface FxTestResult {
   requestedDate: string;
@@ -143,6 +144,12 @@ export default function SettingsPage() {
               {cachedRatesCount}
             </p>
           </div>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+          <p className="text-xs text-slate-500">
+            Need realistic multi-currency records to test FX recalculation?
+          </p>
+          <DemoDataControls compact />
         </div>
       </section>
 

@@ -33,6 +33,7 @@ interface AppContextValue {
   changeDefaultCurrency: (nextCurrency: string) => Promise<boolean>;
   refreshSettings: () => Promise<void>;
   notice: Notice | null;
+  showNotice: (type: "success" | "error", text: string) => void;
   dismissNotice: () => void;
 }
 
@@ -185,6 +186,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         changeDefaultCurrency,
         refreshSettings,
         notice,
+        showNotice,
         dismissNotice: () => setNotice(null),
       }}
     >

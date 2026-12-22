@@ -22,11 +22,11 @@ Each milestone is designed to be independently runnable, verifiable, committed, 
 - [x] **Verify:** Unit/API checks confirm cached FX lookups, weekend fallback, future-date clamping, and accurate `decimal.js` recalculation.
 
 ## Milestone 3: Manual Transaction CRUD & One-Click Sample Demo Data
-- [ ] Build `/api/transactions` (`GET`, `POST`) and `/api/transactions/[id]` (`GET`, `PATCH`, `DELETE`) with server-side FX resolution and Zod validation.
-- [ ] Build the Manual Transaction Entry form (`EXPENSE` / `INCOME`, currency, amount, date, category, description) with live preview.
-- [ ] Build the Transaction History view (clean table on desktop, stacked cards on mobile) with inline Edit and Delete controls.
-- [ ] Build `/api/demo/seed` and the one-click **"Load Sample Demo Data"** button featuring realistic multi-currency records across multiple months.
-- [ ] **Verify:** Create, edit, delete transactions and load demo data without any Gemini API key; confirm switching Global Default Currency recalculates all rows accurately.
+- [x] Build `/api/transactions` (`GET`, `POST`) and `/api/transactions/[id]` (`GET`, `PATCH`, `DELETE`) with server-side FX resolution and Zod validation.
+- [x] Build the Manual Transaction Entry form (`EXPENSE` / `INCOME`, currency, amount, date, category, description) with live preview.
+- [x] Build the Transaction History view (clean table on desktop, stacked cards on mobile) with inline Edit and Delete controls.
+- [x] Build `/api/demo/seed` and the one-click **"Load Sample Demo Data"** button featuring realistic multi-currency records across multiple months.
+- [x] **Verify:** Create, edit, delete transactions and load demo data without any Gemini API key; confirm switching Global Default Currency recalculates all rows accurately.
 
 ## Milestone 4: Multilingual AI Smart Entry (Voice + Text) & Preview-Edit-Confirm Loop
 - [ ] Build `/api/ai/parse-transaction` using Gemini (BYOK header with `.env` fallback) to parse any-language input into structured English-normalized fields and fetch the exact `transactionDate` historical FX rate.
