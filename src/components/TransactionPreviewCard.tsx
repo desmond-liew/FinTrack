@@ -41,6 +41,7 @@ interface TransactionPreviewCardProps {
   onCancel: () => void;
   title?: string;
   confirmLabel?: string;
+  cancelLabel?: string;
 }
 
 export function TransactionPreviewCard({
@@ -51,6 +52,7 @@ export function TransactionPreviewCard({
   onCancel,
   title = "Transaction Preview",
   confirmLabel = "Confirm & Save",
+  cancelLabel = "Back to Form",
 }: TransactionPreviewCardProps) {
   const [draft, setDraft] = useState<TransactionDraft>(initialDraft);
   const [fx, setFx] = useState<FxPreviewInfo>(initialFx);
@@ -370,7 +372,7 @@ export function TransactionPreviewCard({
           disabled={isSaving}
           className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60"
         >
-          Back to Form
+          {cancelLabel}
         </button>
         <button
           type="button"

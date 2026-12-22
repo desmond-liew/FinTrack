@@ -11,6 +11,7 @@ import {
 import { computeNetBalance, formatMoney, sumAmounts } from "@/lib/decimal";
 import type { SerializedTransaction } from "@/lib/transactions";
 import { useAppContext } from "@/components/AppContext";
+import { AiQuickAdd } from "@/components/AiQuickAdd";
 import { ManualTransactionForm } from "@/components/ManualTransactionForm";
 import { EditTransactionModal } from "@/components/EditTransactionModal";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -138,7 +139,7 @@ export default function TransactionsPage() {
               Transactions
             </h1>
             <p className="text-xs text-slate-500">
-              Manual entry with Preview-Edit-Confirm &bull; Historical FX in{" "}
+              AI voice/text &amp; manual entry with Preview-Edit-Confirm &bull; Historical FX in{" "}
               <span className="font-semibold text-slate-700">
                 {defaultCurrency}
               </span>
@@ -148,6 +149,9 @@ export default function TransactionsPage() {
 
         <DemoDataControls onChanged={loadTransactions} compact />
       </div>
+
+      {/* AI Multilingual Quick-Add (Voice + Text -> Preview -> Edit -> Confirm) */}
+      <AiQuickAdd defaultCurrency={defaultCurrency} onSaved={handleSaved} />
 
       {/* Manual Entry Form (Preview -> Edit -> Confirm) */}
       <ManualTransactionForm

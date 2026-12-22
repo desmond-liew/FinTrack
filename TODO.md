@@ -29,11 +29,11 @@ Each milestone is designed to be independently runnable, verifiable, committed, 
 - [x] **Verify:** Create, edit, delete transactions and load demo data without any Gemini API key; confirm switching Global Default Currency recalculates all rows accurately.
 
 ## Milestone 4: Multilingual AI Smart Entry (Voice + Text) & Preview-Edit-Confirm Loop
-- [ ] Build `/api/ai/parse-transaction` using Gemini (BYOK header with `.env` fallback) to parse any-language input into structured English-normalized fields and fetch the exact `transactionDate` historical FX rate.
-- [ ] Build the AI Quick-Add bar with keyboard input and Browser Web Speech API microphone dictation (`EN` / `ZH` / `MS` locale toggle + graceful fallback when unsupported).
-- [ ] Build the mandatory interactive **Transaction Preview** modal/card: never save on Enter; display all parsed fields, exact historical FX rate (plus effective rate date if fallback occurred), and converted default-currency amount.
-- [ ] Support live editing of any preview field with automatic FX recalculation before clicking **"Confirm & Save"**.
-- [ ] **Verify:** Test EN/ZH/MS inputs, confirm Enter opens preview (does not write to DB), verify edits recalculate live, and verify graceful degradation when no API key is set.
+- [x] Build `/api/ai/parse-transaction` using Gemini (BYOK header with `.env` fallback) to parse any-language input into structured English-normalized fields and fetch the exact `transactionDate` historical FX rate.
+- [x] Build the AI Quick-Add bar with keyboard input and Browser Web Speech API microphone dictation (`EN` / `ZH` / `MS` locale toggle + graceful fallback when unsupported).
+- [x] Build the mandatory interactive **Transaction Preview** modal/card: never save on Enter; display all parsed fields, exact historical FX rate (plus effective rate date if fallback occurred), and converted default-currency amount.
+- [x] Support live editing of any preview field with automatic FX recalculation before clicking **"Confirm & Save"**.
+- [x] **Verify:** Test EN/ZH/MS inputs, confirm Enter opens preview (does not write to DB), verify edits recalculate live, and verify graceful degradation when no API key is set.
 
 ## Milestone 5: Universal Bank CSV Importer (AI Auto-Mapping & Manual Fallback)
 - [ ] Integrate PapaParse file upload and column inspection UI.
