@@ -1,5 +1,5 @@
 # FinTrack
-
+**Live Demo:** https://fintrack-lake-six.vercel.app/
 > **Status:** **Completed** — All 7 implementation milestones are finished and verified (`next build` passes with zero errors).
 
 **FinTrack** is a high-precision, responsive **multi-currency personal finance tracking and reporting system** built as a Web App + Mobile PWA with **BYOK (Bring Your Own Key)** Gemini AI support.
@@ -33,7 +33,7 @@ Designed for both desktop and mobile workflows, FinTrack combines deterministic 
 
 - **Framework:** Next.js 15 (App Router) + TypeScript
 - **Styling:** Tailwind CSS v4 (Mobile-First + `@media print` A4 stylesheet)
-- **Database & ORM:** SQLite (local) + Prisma ORM (easily switchable to Postgres for cloud deployment)
+- **Database & ORM:** PostgreSQL (Neon) + Prisma ORM (easily switchable to Postgres for cloud deployment)
 - **Precision Math:** `decimal.js`
 - **Data Visualization:** Recharts
 - **CSV Parsing:** PapaParse
