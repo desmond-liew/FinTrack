@@ -8,7 +8,10 @@ import {
   useState,
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { BYOK_STORAGE_KEY } from "@/lib/byok";
+import {
+  BYOK_STORAGE_KEY,
+  clearClientSessionState,
+} from "@/lib/byok";
 import { DEFAULT_CURRENCY } from "@/lib/constants";
 import { isAuthRoute } from "@/lib/safe-redirect";
 
@@ -24,6 +27,8 @@ interface AppContextValue {
   transactionCount: number;
   cachedRatesCount: number;
   currencyVersion: number;
+  dataVersion: number;
+  isDemo: boolean;
   byokKey: string;
   serverKeyConfigured: boolean;
   aiStatus: "byok" | "env" | "none";
@@ -32,6 +37,8 @@ interface AppContextValue {
   closeByokModal: () => void;
   saveByokKey: (key: string) => void;
   clearByokKey: () => void;
+  resetClientSessionState: () => void;
+  notifyDataChanged: () => void;
   changeDefaultCurrency: (nextCurrency: string) => Promise<boolean>;
   refreshSettings: () => Promise<void>;
   notice: Notice | null;
@@ -52,6 +59,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [transactionCount, setTransactionCount] = useState(0);
   const [cachedRatesCount, setCachedRatesCount] = useState(0);
   const [currencyVersion, setCurrencyVersion] = useState(0);
+  const [dataVersion, setDataVersion] = useState(0);
+  const [isDemo, setIsDemo] = useState(false);
 
   const [byokKey, setByokKey] = useState("");
   const [serverKeyConfigured, setServerKeyConfigured] = useState(false);
@@ -78,12 +87,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (!res.ok) return;
       const data = (await res.json()) as {
         defaultCurrency: string;
+        isDemo?: boolean;
         serverKeyConfigured: boolean;
         transactionCount: number;
         cachedRatesCount: number;
       };
       setDefaultCurrency(data.defaultCurrency);
-      setServerKeyConfigured(data.serverKeyConfigured);
+      setIsDemo(Boolean(data.isDemo));
+      setServerKeyConfigured(data.isDemo ? false : data.serverKeyConfigured);
       setTransactionCount(data.transactionCount);
       setCachedRatesCount(data.cachedRatesCount);
     } finally {
@@ -130,6 +141,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const clearByokKey = useCallback(() => {
     saveByokKey("");
   }, [saveByokKey]);
+
+  const notifyDataChanged = useCallback(() => {
+    setDataVersion((v) => v + 1);
+  }, []);
+
+  const resetClientSessionState = useCallback(() => {
+    clearClientSessionState();
+    setByokKey("");
+    setServerKeyConfigured(false);
+    setIsDemo(false);
+    setDefaultCurrency(DEFAULT_CURRENCY);
+    setTransactionCount(0);
+    setCachedRatesCount(0);
+    setIsByokModalOpen(false);
+    setNotice(null);
+    setDataVersion((v) => v + 1);
+  }, []);
 
   const changeDefaultCurrency = useCallback(
     async (nextCurrency: string): Promise<boolean> => {
@@ -184,7 +212,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const aiStatus: "byok" | "env" | "none" = byokKey
     ? "byok"
-    : serverKeyConfigured
+    : serverKeyConfigured && !isDemo
       ? "env"
       : "none";
 
@@ -197,6 +225,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         transactionCount,
         cachedRatesCount,
         currencyVersion,
+        dataVersion,
+        isDemo,
         byokKey,
         serverKeyConfigured,
         aiStatus,
@@ -205,6 +235,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         closeByokModal: () => setIsByokModalOpen(false),
         saveByokKey,
         clearByokKey,
+        resetClientSessionState,
+        notifyDataChanged,
         changeDefaultCurrency,
         refreshSettings,
         notice,

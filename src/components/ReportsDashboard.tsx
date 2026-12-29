@@ -73,7 +73,7 @@ function getMonthBounds(ym: string): { start: string; end: string } {
 }
 
 export function ReportsDashboard() {
-  const { defaultCurrency, currencyVersion } = useAppContext();
+  const { defaultCurrency, currencyVersion, dataVersion } = useAppContext();
 
   // Period filter state
   const [period, setPeriod] = useState<ReportPeriod>("monthly");
@@ -164,7 +164,7 @@ export function ReportsDashboard() {
 
   useEffect(() => {
     void fetchReport();
-  }, [fetchReport, currencyVersion]);
+  }, [fetchReport, currencyVersion, dataVersion]);
 
   const handleCurrencyChange = (next: string) => {
     if (next === defaultCurrency) {

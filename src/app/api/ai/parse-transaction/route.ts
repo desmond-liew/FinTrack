@@ -31,6 +31,17 @@ export async function POST(request: NextRequest) {
 
   const { apiKey, source: keySource } = resolveServerGeminiKey(request.headers);
 
+  if (session.user.isDemo && keySource === "env") {
+    return NextResponse.json(
+      {
+        error:
+          "Shared Demo accounts cannot use the server Gemini API key. Please add your own BYOK key in Settings or use the Manual Transaction Form.",
+        code: "DEMO_SERVER_KEY_BLOCKED",
+      },
+      { status: 403 }
+    );
+  }
+
   if (!apiKey) {
     return NextResponse.json(
       {

@@ -201,7 +201,7 @@ export default function SettingsPage() {
               Historical FX Rate Engine Tester
             </h2>
             <p className="mt-1 text-sm text-slate-500">
-              Verify Frankfurter API lookup, SQLite caching, weekend/holiday
+              Verify Frankfurter API lookup, PostgreSQL caching, weekend/holiday
               fallback, future-date clamping, and exact{" "}
               <code className="rounded bg-slate-100 px-1 py-0.5 text-xs text-slate-700">
                 decimal.js

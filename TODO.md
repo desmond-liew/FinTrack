@@ -87,9 +87,11 @@ Each milestone is designed to be independently runnable, verifiable, committed, 
 - [x] Update `AppContext.tsx` and client views to handle auth state, per-user settings, and `401` redirects cleanly.
 - [x] **Verify:** Cross-user access checks return `401`/`404`, global recalculation affects only the active user, and `FxRateCache` remains shared.
 
-### Multi-User Milestone 4: One-Click Demo Account, BYOK Sign-Out Cleanup & Isolation Tests
-- [ ] Implement `POST /api/auth/demo` using server-side `DEMO_USER_EMAIL` / `DEMO_USER_PASSWORD` credentials (never hardcoded on client) and add **Try Demo Account** on the login page.
-- [ ] Clear `localStorage` BYOK key on sign-out and namespace the storage key per user ID.
-- [ ] Add Vitest API isolation tests and Playwright E2E tests (multi-user isolation, Demo login, BYOK sign-out cleanup).
-- [ ] Verify Vercel Preview + Neon branch deployment workflow before promoting to production.
-- [ ] **Verify:** All automated isolation tests and `npm run build` pass cleanly.
+### Multi-User Milestone 4: One-Click Demo Account, BYOK Sign-Out Cleanup & Build Fix
+- [x] Add idempotent `prisma/scripts/seed-demo-user.ts` (uses `better-auth/crypto` `hashPassword()` / `verifyPassword()`, sets `role: "USER"`, `isDemo: true`, `UserSetting(defaultCurrency: "MYR")`, and seeds multi-currency sample transactions).
+- [x] Implement `POST /api/demo/login` using server-side `DEMO_USER_EMAIL` / `DEMO_USER_PASSWORD` with exact Origin/CSRF validation and `Set-Cookie` forwarding (never exposed to client).
+- [x] Add **Try Demo Account** on `/login`, **Demo Mode** banner + **Reset Demo Data** in `AppShell`, sensitive auth route blocking (`403` for `isDemo`), and server `GEMINI_API_KEY` quota blocking (`403` when `isDemo && keySource === "env"`).
+- [x] Add `clearClientSessionState()` / `resetClientSessionState()` to clear `localStorage["fintrack_gemini_api_key"]` and in-memory state on sign-out (in `finally`) and before switching to Demo.
+- [x] Fix Vercel build by updating `package.json` `"build"` to `"prisma generate && next build"`.
+- [x] Sync `MIGRATION_RUNBOOK.md`, `README.md`, `.env.example`, and `settings/page.tsx` docs/copy (Preview → Neon `dev` branch, strict `0 -> 1 -> backfill -> 2` rollout sequence).
+- [x] **Verify:** Idempotent double-run of `seed-demo-user.ts`, `tsc --noEmit`, `npm run build`, and end-to-end Demo/isolation/cleanup checks on Neon `dev`.

@@ -9,6 +9,7 @@ export function ByokModal() {
     isByokModalOpen,
     closeByokModal,
     byokKey,
+    isDemo,
     serverKeyConfigured,
     aiStatus,
     saveByokKey,
@@ -84,7 +85,9 @@ export function ByokModal() {
               ? "Active: Using your browser-stored Gemini API key."
               : aiStatus === "env"
                 ? "Active: Falling back to server .env GEMINI_API_KEY."
-                : "AI Off (Graceful Mode): All core non-AI features work 100%."}
+                : isDemo
+                  ? "Demo Mode: Add your own BYOK key to use AI features. Core non-AI features work 100%."
+                  : "AI Off (Graceful Mode): All core non-AI features work 100%."}
           </span>
         </div>
 

@@ -20,8 +20,13 @@ import { DemoDataControls } from "@/components/DemoDataControls";
 type TypeFilter = "ALL" | "EXPENSE" | "INCOME";
 
 export default function TransactionsPage() {
-  const { defaultCurrency, currencyVersion, refreshSettings, showNotice } =
-    useAppContext();
+  const {
+    defaultCurrency,
+    currencyVersion,
+    dataVersion,
+    refreshSettings,
+    showNotice,
+  } = useAppContext();
 
   const [transactions, setTransactions] = useState<SerializedTransaction[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -77,7 +82,7 @@ export default function TransactionsPage() {
 
   useEffect(() => {
     void loadTransactions();
-  }, [loadTransactions, currencyVersion]);
+  }, [loadTransactions, currencyVersion, dataVersion]);
 
   const summary = useMemo(() => {
     const incomeValues = transactions

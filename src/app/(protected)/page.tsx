@@ -51,7 +51,8 @@ const CARDS = [
 ];
 
 export default function DashboardPage() {
-  const { defaultCurrency, currencyVersion, transactionCount } = useAppContext();
+  const { defaultCurrency, currencyVersion, dataVersion, transactionCount } =
+    useAppContext();
   const [totalIncome, setTotalIncome] = useState("0.00");
   const [totalExpense, setTotalExpense] = useState("0.00");
   const [netBalance, setNetBalance] = useState("0.00");
@@ -86,7 +87,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     void loadSummary();
-  }, [loadSummary, currencyVersion, transactionCount]);
+  }, [loadSummary, currencyVersion, dataVersion, transactionCount]);
 
   return (
     <div className="space-y-6">

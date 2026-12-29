@@ -27,7 +27,10 @@ export async function GET() {
 
     return NextResponse.json({
       defaultCurrency,
-      serverKeyConfigured: isServerEnvKeyConfigured(),
+      isDemo: Boolean(session.user.isDemo),
+      serverKeyConfigured: session.user.isDemo
+        ? false
+        : isServerEnvKeyConfigured(),
       transactionCount,
       cachedRatesCount,
     });

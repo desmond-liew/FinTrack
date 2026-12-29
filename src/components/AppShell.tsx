@@ -13,6 +13,8 @@ import {
   KeyRound,
   Loader2,
   LogOut,
+  RotateCcw,
+  ShieldAlert,
   X,
 } from "lucide-react";
 import { signOut, useSession } from "@/lib/auth-client";
@@ -20,6 +22,7 @@ import { SUPPORTED_CURRENCIES } from "@/lib/constants";
 import { isAuthRoute } from "@/lib/safe-redirect";
 import { useAppContext } from "@/components/AppContext";
 import { ByokModal } from "@/components/ByokModal";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", shortLabel: "Home", icon: LayoutDashboard },
@@ -39,13 +42,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { data: session } = useSession();
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const [isResettingDemo, setIsResettingDemo] = useState(false);
+  const [resetDialogOpen, setResetDialogOpen] = useState(false);
 
   const {
     defaultCurrency,
     isUpdatingCurrency,
     changeDefaultCurrency,
+    isDemo,
     aiStatus,
     openByokModal,
+    refreshSettings,
+    notifyDataChanged,
+    resetClientSessionState,
     notice,
     dismissNotice,
     showNotice,
@@ -59,21 +68,76 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
+  const sessionUserIsDemo = Boolean(
+    isDemo ||
+      (session?.user as { isDemo?: boolean } | undefined)?.isDemo
+  );
+
   const handleSignOut = async () => {
     if (isSigningOut) return;
     setIsSigningOut(true);
+    let signOutSucceeded = false;
     try {
       const result = await signOut();
       if (result?.error) {
         showNotice("error", result.error.message || "Failed to sign out.");
-        return;
+      } else {
+        signOutSucceeded = true;
       }
-      router.push("/login");
-      router.refresh();
     } catch {
       showNotice("error", "Network error while signing out.");
     } finally {
+      // Always clear local BYOK key and in-memory state on sign-out,
+      // even if the remote sign-out request failed.
+      resetClientSessionState();
       setIsSigningOut(false);
+      router.push("/login");
+      if (signOutSucceeded) {
+        router.refresh();
+      }
+    }
+  };
+
+  const handleResetDemoData = async () => {
+    if (isResettingDemo) return;
+    setIsResettingDemo(true);
+    try {
+      const clearRes = await fetch("/api/demo/seed?scope=all", {
+        method: "DELETE",
+      });
+      const clearData = (await clearRes.json()) as { error?: string };
+      if (!clearRes.ok) {
+        showNotice(
+          "error",
+          clearData.error ?? "Failed to clear existing demo data."
+        );
+        return;
+      }
+
+      const seedRes = await fetch("/api/demo/seed", { method: "POST" });
+      const seedData = (await seedRes.json()) as {
+        insertedCount?: number;
+        error?: string;
+      };
+      if (!seedRes.ok) {
+        showNotice(
+          "error",
+          seedData.error ?? "Failed to reload sample demo data."
+        );
+        return;
+      }
+
+      setResetDialogOpen(false);
+      await refreshSettings();
+      notifyDataChanged();
+      showNotice(
+        "success",
+        `Demo sandbox reset with ${seedData.insertedCount ?? 0} sample transaction(s).`
+      );
+    } catch {
+      showNotice("error", "Network error while resetting demo data.");
+    } finally {
+      setIsResettingDemo(false);
     }
   };
 
@@ -245,6 +309,36 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
+        {/* Demo Sandbox Banner */}
+        {sessionUserIsDemo && (
+          <div className="no-print border-b border-amber-200 bg-amber-50/95 px-4 py-2 md:px-8">
+            <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-200/80 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-amber-950">
+                  <ShieldAlert className="h-3 w-3" />
+                  Demo Mode
+                </span>
+                <span className="min-w-0 truncate sm:whitespace-normal">
+                  Shared sandbox for previewing FinTrack &mdash; do not enter real personal financial data.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setResetDialogOpen(true)}
+                disabled={isResettingDemo}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-900 transition-colors hover:bg-amber-100 disabled:opacity-60"
+              >
+                {isResettingDemo ? (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                ) : (
+                  <RotateCcw className="h-3 w-3" />
+                )}
+                Reset Demo Data
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Subtle Global Toast Banner */}
         {notice && (
           <div className="no-print px-4 pt-3 md:px-8">
@@ -301,6 +395,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* BYOK Gemini API Key Modal */}
       <ByokModal />
+
+      {/* Reset Demo Data Confirmation Dialog */}
+      <ConfirmDialog
+        open={resetDialogOpen}
+        title="Reset Demo Data"
+        description="This clears all transactions in the shared Demo sandbox and reloads the curated multi-currency sample dataset."
+        confirmLabel="Reset Sandbox"
+        isLoading={isResettingDemo}
+        onConfirm={handleResetDemoData}
+        onCancel={() => setResetDialogOpen(false)}
+      />
     </div>
   );
 }

@@ -30,7 +30,7 @@ npx prisma migrate resolve --applied 1_add_auth_and_multiuser
 ### Step 2: Run Idempotent Admin Backfill Script
 Assigns all legacy `Transaction` rows (`WHERE "userId" IS NULL`) and the legacy `AppSetting` (`defaultCurrency`) to the designated admin account. Never assigns legacy data to a random first-registered user.
 
-Uses `better-auth/crypto` official `hashPassword()`.
+Uses `better-auth/crypto` official `hashPassword()` and parameterized native SQL (`$executeRaw` / `$queryRaw`) so it stays compatible with the final `NOT NULL` schema.
 
 ```bash
 node prisma/scripts/backfill-admin-owner.ts
@@ -62,3 +62,30 @@ Confirm:
 - Every `Transaction` belongs to a valid `user.id`.
 - `user` and `account` (`providerId = 'credential'`) exist for `ADMIN_EMAIL`.
 - `UserSetting` exists for the admin user with the expected `defaultCurrency`.
+
+### Step 5: Seed the Public Demo Account (After Step 4)
+After the schema migration is verified, run the idempotent Demo user seed script to create/sync the shared sandbox account (`role: "USER"`, `isDemo: true`, `UserSetting(defaultCurrency: "MYR")`, and curated multi-currency sample transactions):
+
+```bash
+node prisma/scripts/seed-demo-user.ts
+```
+
+- Uses `better-auth/crypto` `hashPassword()` and `verifyPassword()` so re-running after rotating `DEMO_USER_PASSWORD` updates the credential hash safely.
+- Never hardcode demo credentials in source code or `NEXT_PUBLIC_*` variables.
+
+## Vercel Environment Separation (Preview vs. Production)
+
+| Variable | Preview | Production |
+| --- | --- | --- |
+| `DATABASE_URL` | Neon **`dev`** branch (pooled) | Neon **`production`** branch (pooled) |
+| `DIRECT_URL` | Neon **`dev`** branch (direct) | Neon **`production`** branch (direct) |
+| `BETTER_AUTH_SECRET` | Preview secret (≥ 32 chars) | Production secret (≥ 32 chars) |
+| `BETTER_AUTH_URL` | Preview URL (or omit to rely on `VERCEL_URL`) | Production domain URL (e.g. `https://fintrack-lake-six.vercel.app`) |
+| `DEMO_USER_EMAIL` | Demo account email (seeded in `dev`) | Demo account email (seeded in `production`) |
+| `DEMO_USER_PASSWORD` | Demo password (matching `dev` seed) | Demo password (matching `production` seed) |
+| `GEMINI_API_KEY` | Optional (blocked for Demo accounts) | Optional (blocked for Demo accounts) |
+
+> **IMPORTANT:** Vercel **Preview** deployments MUST point to the Neon **`dev`** branch—never to `production`—so preview tests cannot mutate live user data.
+
+## Vercel Build Command
+`package.json` configures `"build": "prisma generate && next build"` so Prisma Client is always regenerated from the current `prisma/schema.prisma` regardless of cache state or npm install script policies.

@@ -3,8 +3,9 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Loader2, LogIn, Wallet } from "lucide-react";
+import { Loader2, LogIn, Sparkles, Wallet } from "lucide-react";
 import { signIn } from "@/lib/auth-client";
+import { clearClientSessionState } from "@/lib/byok";
 import { getSafeCallbackUrl } from "@/lib/safe-redirect";
 
 function LoginForm() {
@@ -16,6 +17,30 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isStartingDemo, setIsStartingDemo] = useState(false);
+
+  async function handleDemoLogin() {
+    if (isStartingDemo || isSubmitting) return;
+    setError(null);
+    setIsStartingDemo(true);
+    clearClientSessionState();
+
+    try {
+      const res = await fetch("/api/demo/login", { method: "POST" });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(data.error ?? "Demo sign-in is currently unavailable.");
+        return;
+      }
+
+      router.push(callbackUrl);
+      router.refresh();
+    } catch {
+      setError("Network error while starting the demo session.");
+    } finally {
+      setIsStartingDemo(false);
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -120,7 +145,7 @@ function LoginForm() {
 
           <button
             type="submit"
-            disabled={isSubmitting}
+            disabled={isSubmitting || isStartingDemo}
             className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-600/30 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isSubmitting ? (
@@ -131,6 +156,34 @@ function LoginForm() {
             <span>{isSubmitting ? "Signing in..." : "Sign In"}</span>
           </button>
         </form>
+
+        <div className="my-5 flex items-center gap-3">
+          <div className="h-px flex-1 bg-slate-200" />
+          <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+            or explore instantly
+          </span>
+          <div className="h-px flex-1 bg-slate-200" />
+        </div>
+
+        <button
+          type="button"
+          onClick={() => void handleDemoLogin()}
+          disabled={isSubmitting || isStartingDemo}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-900 transition-colors hover:bg-amber-100 focus:outline-none focus:ring-2 focus:ring-amber-500/30 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {isStartingDemo ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Sparkles className="h-4 w-4" />
+          )}
+          <span>
+            {isStartingDemo ? "Launching demo..." : "Try Demo Account"}
+          </span>
+        </button>
+        <p className="mt-2 text-center text-xs text-slate-500">
+          Shared portfolio sandbox with sample multi-currency data. Please do
+          not enter real personal financial information.
+        </p>
 
         <p className="mt-6 text-center text-sm text-slate-600">
           Don&apos;t have an account?{" "}

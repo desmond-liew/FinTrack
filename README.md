@@ -1,6 +1,6 @@
 # FinTrack
 **Live Demo:** https://fintrack-lake-six.vercel.app/
-> **Status:** **Completed** — All 7 implementation milestones are finished and verified (`next build` passes with zero errors).
+> **Status:** **Multi-User Upgrade In Progress (`feat/multi-user`)** — Core single-user features (7 milestones) are complete, and Public Multi-user Milestones 1–4 (Neon PostgreSQL migrations, Better Auth, strict `userId` isolation, one-click Demo account, and BYOK sign-out cleanup) are implemented and verified on the Neon `dev` branch.
 
 **FinTrack** is a high-precision, responsive **multi-currency personal finance tracking and reporting system** built as a Web App + Mobile PWA with **BYOK (Bring Your Own Key)** Gemini AI support.
 
@@ -109,17 +109,18 @@ FinTrack uses **Neon PostgreSQL** with Prisma ORM for persistent cloud storage a
    }
    ```
 2. **Provision a Neon PostgreSQL database** and copy both the pooled connection string (`DATABASE_URL`) and the direct connection string (`DIRECT_URL`).
-3. **Set environment variables in Vercel Project Settings:**
-   - `DATABASE_URL` — Neon pooled connection string for serverless runtime
-   - `DIRECT_URL` — Neon direct connection string for Prisma migrations
-   - `GEMINI_API_KEY` — *(optional)* server-side fallback key; users can still bring their own key via the UI
-   - `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `DEMO_USER_EMAIL`, `DEMO_USER_PASSWORD` — for Public Multi-user authentication & demo account (see `.env.example`)
-4. **Run migrations safely (test on a Neon branch first):**
+3. **Set environment variables in Vercel Project Settings (separating Preview vs. Production):**
+   - **Preview:** MUST point `DATABASE_URL` and `DIRECT_URL` to your Neon **`dev`** branch (never `production`).
+   - **Production:** Point `DATABASE_URL` and `DIRECT_URL` to your Neon **`production`** branch.
+   - `GEMINI_API_KEY` — *(optional)* server-side fallback key; blocked for shared Demo accounts so visitors bring their own key via the UI or use manual mode.
+   - `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (production domain for Production), `DEMO_USER_EMAIL`, `DEMO_USER_PASSWORD` — for authentication and the server-side `POST /api/demo/login` sandbox (see `.env.example`; never expose demo passwords via `NEXT_PUBLIC_*`).
+4. **Run migrations safely (STRICT `0 -> 1 -> backfill -> 2` sequence for existing Production DB):**
+   Follow [`prisma/migrations/MIGRATION_RUNBOOK.md`](prisma/migrations/MIGRATION_RUNBOOK.md) step by step—do **not** skip `backfill-admin-owner.ts` between migration `1` and migration `2` on a non-empty database.
+   After schema verification completes, seed the shared Demo account:
    ```bash
-   npx prisma generate
-   npx prisma migrate deploy
+   node prisma/scripts/seed-demo-user.ts
    ```
-   *(For Vercel builds, run `npx prisma generate && next build`, and apply `prisma migrate deploy` explicitly against the target Neon branch before promoting.)*
+   *(Vercel builds run `prisma generate && next build` automatically from `package.json`, ensuring a fresh Prisma Client even with warm build caches.)*
 5. **Deploy:**
    Push to `main` (or run `vercel --prod`). Vercel will build and serve FinTrack along with `/manifest.webmanifest`.
 
