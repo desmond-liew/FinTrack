@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenAI, Type } from "@google/genai";
 import { z } from "zod";
+import { requireAuth } from "@/lib/auth-server";
 import { resolveServerGeminiKey } from "@/lib/byok";
 import { SUPPORTED_CURRENCIES } from "@/lib/constants";
 import { getDefaultCurrency } from "@/lib/fx";
@@ -24,7 +25,13 @@ function matchHeader(value: unknown, headersSet: Set<string>): string {
   return headersSet.has(trimmed) ? trimmed : "";
 }
 
+export const dynamic = "force-dynamic";
+
 export async function POST(request: NextRequest) {
+  const { session, response } = await requireAuth();
+  if (response) return response;
+  const userId = session.user.id;
+
   const { apiKey, source: keySource } = resolveServerGeminiKey(request.headers);
 
   // Seamless graceful degradation: return 200 with available=false when no key is configured.
@@ -59,7 +66,7 @@ export async function POST(request: NextRequest) {
   // Strictly enforce privacy policy: never send more than 5 sample rows to the LLM.
   const sampleRows = parsed.data.sampleRows.slice(0, 5);
   const headersSet = new Set(headers);
-  const currentDefaultCurrency = await getDefaultCurrency();
+  const currentDefaultCurrency = await getDefaultCurrency(userId);
 
   const systemInstruction = [
     "You are an expert bank statement CSV schema detector for FinTrack.",

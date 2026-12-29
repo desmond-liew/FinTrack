@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenAI, Type } from "@google/genai";
 import { z } from "zod";
+import { requireAuth } from "@/lib/auth-server";
 import { resolveServerGeminiKey } from "@/lib/byok";
 import { DEFAULT_CATEGORIES, SUPPORTED_CURRENCIES } from "@/lib/constants";
 import { getDefaultCurrency, getHistoricalFxRate, getTodayUtcDate } from "@/lib/fx";
@@ -21,7 +22,13 @@ const parseRequestSchema = z.object({
 
 const GEMINI_MODEL = "gemini-2.5-flash";
 
+export const dynamic = "force-dynamic";
+
 export async function POST(request: NextRequest) {
+  const { session, response } = await requireAuth();
+  if (response) return response;
+  const userId = session.user.id;
+
   const { apiKey, source: keySource } = resolveServerGeminiKey(request.headers);
 
   if (!apiKey) {
@@ -58,7 +65,7 @@ export async function POST(request: NextRequest) {
 
   const { input, referenceDate } = parsedRequest.data;
   const effectiveReferenceDate = referenceDate ?? getTodayUtcDate();
-  const defaultCurrency = await getDefaultCurrency();
+  const defaultCurrency = await getDefaultCurrency(userId);
 
   const systemInstruction = [
     "You are a precise multilingual personal finance parser for FinTrack.",

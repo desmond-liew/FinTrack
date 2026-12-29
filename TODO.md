@@ -82,10 +82,10 @@ Each milestone is designed to be independently runnable, verifiable, committed, 
 - [x] **Verify:** Sign up, sign in, session persistence across reloads, and sign out work end-to-end on Neon `dev` branch.
 
 ### Multi-User Milestone 3: API Auth Guards, `userId` Data Isolation & `UserSetting` Migration
-- [ ] Refactor `src/lib/fx.ts` so `getDefaultCurrency(userId)` and `recalculateAllTransactions(currency, userId)` operate strictly on `UserSetting` and caller-owned transactions.
-- [ ] Require authentication and enforce `userId` scoping across all 9 API routes (`transactions`, `transactions/[id]`, `settings`, `demo/seed`, `import/csv`, `reports`, `ai/parse-transaction`, `ai/map-csv`, `fx`).
-- [ ] Update `AppContext.tsx` and client views to handle auth state, per-user settings, and `401` redirects cleanly.
-- [ ] **Verify:** Cross-user access checks return `401`/`404`, global recalculation affects only the active user, and `FxRateCache` remains shared.
+- [x] Refactor `src/lib/fx.ts` so `getDefaultCurrency(userId)` and `recalculateAllTransactions(currency, userId)` operate strictly on `UserSetting` and caller-owned transactions.
+- [x] Require authentication and enforce `userId` scoping across all 9 API routes (`transactions`, `transactions/[id]`, `settings`, `demo/seed`, `import/csv`, `reports`, `ai/parse-transaction`, `ai/map-csv`, `fx`).
+- [x] Update `AppContext.tsx` and client views to handle auth state, per-user settings, and `401` redirects cleanly.
+- [x] **Verify:** Cross-user access checks return `401`/`404`, global recalculation affects only the active user, and `FxRateCache` remains shared.
 
 ### Multi-User Milestone 4: One-Click Demo Account, BYOK Sign-Out Cleanup & Isolation Tests
 - [ ] Implement `POST /api/auth/demo` using server-side `DEMO_USER_EMAIL` / `DEMO_USER_PASSWORD` credentials (never hardcoded on client) and add **Try Demo Account** on the login page.

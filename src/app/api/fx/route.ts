@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth-server";
 import { getHistoricalFxRate } from "@/lib/fx";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request: NextRequest) {
+  const { response } = await requireAuth();
+  if (response) return response;
+
   try {
     const { searchParams } = new URL(request.url);
     const from = searchParams.get("from");

@@ -49,19 +49,22 @@ if (!adminEmail || !adminPassword) {
   process.exit(1);
 }
 
+const resolvedAdminEmail: string = adminEmail;
+const resolvedAdminPassword: string = adminPassword;
+
 const prisma = new PrismaClient({
   datasources: { db: { url: dbUrl } },
 });
 
 async function main(): Promise<void> {
   // 1. Create or locate the designated Admin user (never assign legacy data to a random user).
-  let admin = await prisma.user.findUnique({ where: { email: adminEmail } });
+  let admin = await prisma.user.findUnique({ where: { email: resolvedAdminEmail } });
 
   if (!admin) {
     admin = await prisma.user.create({
       data: {
         name: adminName,
-        email: adminEmail,
+        email: resolvedAdminEmail,
         emailVerified: true,
         role: "ADMIN",
         isDemo: false,
@@ -87,7 +90,7 @@ async function main(): Promise<void> {
   });
 
   if (!existingAccount) {
-    const passwordHash = await hashPassword(adminPassword);
+    const passwordHash = await hashPassword(resolvedAdminPassword);
     await prisma.account.create({
       data: {
         accountId: admin.id,
@@ -117,16 +120,18 @@ async function main(): Promise<void> {
   });
   console.log("Ensured admin UserSetting with defaultCurrency:", defaultCurrency);
 
-  // 4. Backfill all orphaned legacy transactions (userId IS NULL) to the designated admin.
-  const backfillResult = await prisma.transaction.updateMany({
-    where: { userId: null },
-    data: { userId: admin.id },
-  });
-  console.log("Backfilled legacy transactions count:", backfillResult.count);
+  // 4. Backfill all orphaned legacy transactions (userId IS NULL) using parameterized raw SQL
+  // so this script stays compatible with the final NOT NULL Prisma schema while supporting
+  // the 1 -> backfill -> 2 migration sequence on fresh databases.
+  const backfilledCount = await prisma.$executeRaw`
+    UPDATE "Transaction" SET "userId" = ${admin.id} WHERE "userId" IS NULL
+  `;
+  console.log("Backfilled legacy transactions count:", backfilledCount);
 
-  const remainingNull = await prisma.transaction.count({
-    where: { userId: null },
-  });
+  const remainingRows = await prisma.$queryRaw<Array<{ count: bigint }>>`
+    SELECT COUNT(*)::bigint AS count FROM "Transaction" WHERE "userId" IS NULL
+  `;
+  const remainingNull = Number(remainingRows[0]?.count ?? 0);
   console.log("Remaining transactions with userId IS NULL:", remainingNull);
 
   if (remainingNull !== 0) {

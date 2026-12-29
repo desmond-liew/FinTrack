@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth-server";
 import { prisma } from "@/lib/prisma";
 import { convertAmount, roundMoney } from "@/lib/decimal";
 import { getDefaultCurrency, getHistoricalFxRate } from "@/lib/fx";
@@ -7,12 +8,20 @@ import {
   updateTransactionSchema,
 } from "@/lib/transactions";
 
+export const dynamic = "force-dynamic";
+
 type RouteContext = { params: Promise<{ id: string }> };
 
 export async function GET(_request: NextRequest, context: RouteContext) {
+  const { session, response } = await requireAuth();
+  if (response) return response;
+  const userId = session.user.id;
+
   try {
     const { id } = await context.params;
-    const row = await prisma.transaction.findUnique({ where: { id } });
+    const row = await prisma.transaction.findFirst({
+      where: { id, userId },
+    });
 
     if (!row) {
       return NextResponse.json(
@@ -30,9 +39,15 @@ export async function GET(_request: NextRequest, context: RouteContext) {
 }
 
 export async function PATCH(request: NextRequest, context: RouteContext) {
+  const { session, response } = await requireAuth();
+  if (response) return response;
+  const userId = session.user.id;
+
   try {
     const { id } = await context.params;
-    const existing = await prisma.transaction.findUnique({ where: { id } });
+    const existing = await prisma.transaction.findFirst({
+      where: { id, userId },
+    });
 
     if (!existing) {
       return NextResponse.json(
@@ -75,7 +90,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     let fxRateDate = existing.fxRateDate;
 
     if (fxChanged) {
-      const defaultCurrency = await getDefaultCurrency();
+      const defaultCurrency = await getDefaultCurrency(userId);
       const fx = await getHistoricalFxRate(
         nextTransactionDate,
         nextOriginalCurrency,
@@ -86,8 +101,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       fxRateDate = fx.effectiveDate;
     }
 
-    const updated = await prisma.transaction.update({
-      where: { id },
+    const updateResult = await prisma.transaction.updateMany({
+      where: { id, userId },
       data: {
         type: nextType,
         originalAmount: nextOriginalAmount,
@@ -101,6 +116,24 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       },
     });
 
+    if (updateResult.count === 0) {
+      return NextResponse.json(
+        { error: "Transaction not found." },
+        { status: 404 }
+      );
+    }
+
+    const updated = await prisma.transaction.findFirst({
+      where: { id, userId },
+    });
+
+    if (!updated) {
+      return NextResponse.json(
+        { error: "Transaction not found." },
+        { status: 404 }
+      );
+    }
+
     return NextResponse.json({
       transaction: serializeTransaction(updated),
       recalculated: fxChanged,
@@ -113,18 +146,23 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 }
 
 export async function DELETE(_request: NextRequest, context: RouteContext) {
+  const { session, response } = await requireAuth();
+  if (response) return response;
+  const userId = session.user.id;
+
   try {
     const { id } = await context.params;
-    const existing = await prisma.transaction.findUnique({ where: { id } });
+    const deleteResult = await prisma.transaction.deleteMany({
+      where: { id, userId },
+    });
 
-    if (!existing) {
+    if (deleteResult.count === 0) {
       return NextResponse.json(
         { error: "Transaction not found." },
         { status: 404 }
       );
     }
 
-    await prisma.transaction.delete({ where: { id } });
     return NextResponse.json({ deleted: true, id });
   } catch (error) {
     const message =

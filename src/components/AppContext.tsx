@@ -7,7 +7,7 @@ import {
   useEffect,
   useState,
 } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { BYOK_STORAGE_KEY } from "@/lib/byok";
 import { DEFAULT_CURRENCY } from "@/lib/constants";
 import { isAuthRoute } from "@/lib/safe-redirect";
@@ -43,6 +43,7 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const onAuthPage = isAuthRoute(pathname);
 
   const [defaultCurrency, setDefaultCurrency] = useState<string>(DEFAULT_CURRENCY);
@@ -70,6 +71,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const refreshSettings = useCallback(async () => {
     try {
       const res = await fetch("/api/settings", { cache: "no-store" });
+      if (res.status === 401) {
+        router.replace("/login");
+        return;
+      }
       if (!res.ok) return;
       const data = (await res.json()) as {
         defaultCurrency: string;
@@ -84,7 +89,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setIsLoadingSettings(false);
     }
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     try {
@@ -142,6 +147,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           error?: string;
         };
 
+        if (res.status === 401) {
+          router.replace("/login");
+          return false;
+        }
+
         if (!res.ok || !data.defaultCurrency) {
           showNotice(
             "error",
@@ -169,7 +179,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setIsUpdatingCurrency(false);
       }
     },
-    [defaultCurrency, refreshSettings, showNotice]
+    [defaultCurrency, refreshSettings, router, showNotice]
   );
 
   const aiStatus: "byok" | "env" | "none" = byokKey

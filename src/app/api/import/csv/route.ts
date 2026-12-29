@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { requireAuth } from "@/lib/auth-server";
 import { prisma } from "@/lib/prisma";
 import { convertAmount } from "@/lib/decimal";
 import {
@@ -91,7 +92,13 @@ async function resolveFxBatch(
   return { fxMap, fxErrors };
 }
 
+export const dynamic = "force-dynamic";
+
 export async function POST(request: NextRequest) {
+  const { session, response } = await requireAuth();
+  if (response) return response;
+  const userId = session.user.id;
+
   let body: unknown;
   try {
     body = await request.json();
@@ -113,7 +120,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const defaultCurrency = await getDefaultCurrency();
+  const defaultCurrency = await getDefaultCurrency(userId);
 
   if (parsed.data.mode === "preview") {
     const inputRows = parsed.data.rows;
@@ -129,6 +136,7 @@ export async function POST(request: NextRequest) {
 
       const dbRows = await prisma.transaction.findMany({
         where: {
+          userId,
           transactionDate: {
             gte: minDate,
             lte: maxDate,
@@ -249,6 +257,7 @@ export async function POST(request: NextRequest) {
       const defaultCurrencyAmount = convertAmount(row.originalAmount, fx.rate);
       return prisma.transaction.create({
         data: {
+          userId,
           type: row.type,
           originalAmount: row.originalAmount,
           originalCurrency: ccy,

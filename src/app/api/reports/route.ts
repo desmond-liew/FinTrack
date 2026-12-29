@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth-server";
 import { prisma } from "@/lib/prisma";
 import { SUPPORTED_CURRENCIES } from "@/lib/constants";
 import { getDefaultCurrency, getHistoricalFxRate, getTodayUtcDate, type FxLookupResult } from "@/lib/fx";
@@ -15,11 +16,15 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
+  const { session, response } = await requireAuth();
+  if (response) return response;
+  const userId = session.user.id;
+
   try {
     const { searchParams } = new URL(request.url);
-    const defaultCurrency = await getDefaultCurrency();
+    const defaultCurrency = await getDefaultCurrency(userId);
 
-    // Ephemeral read-only currency override: NEVER mutates AppSetting or Transaction records.
+    // Ephemeral read-only currency override: NEVER mutates UserSetting or Transaction records.
     const requestedCurrencyRaw = searchParams.get("currency")?.trim().toUpperCase();
     let reportCurrency = defaultCurrency;
     if (requestedCurrencyRaw) {
@@ -45,10 +50,11 @@ export async function GET(request: NextRequest) {
       endDate: searchParams.get("endDate"),
     });
 
-    // Query transactions inside the requested date range and collect available months/years.
+    // Query caller-owned transactions inside the requested date range and collect available months/years.
     const [transactions, allDates] = await Promise.all([
       prisma.transaction.findMany({
         where: {
+          userId,
           transactionDate: {
             gte: range.startDate,
             lte: range.endDate,
@@ -57,6 +63,7 @@ export async function GET(request: NextRequest) {
         orderBy: [{ transactionDate: "asc" }, { createdAt: "asc" }],
       }),
       prisma.transaction.findMany({
+        where: { userId },
         select: { transactionDate: true },
         orderBy: { transactionDate: "desc" },
       }),

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth-server";
 import { prisma } from "@/lib/prisma";
 import { convertAmount, roundMoney } from "@/lib/decimal";
 import {
@@ -8,12 +9,19 @@ import {
 } from "@/lib/fx";
 import { DEMO_TRANSACTIONS } from "@/lib/demo-data";
 
-export async function POST() {
-  try {
-    const defaultCurrency = await getDefaultCurrency();
+export const dynamic = "force-dynamic";
 
-    // Check existing records to avoid duplicating demo entries on repeated clicks.
+export async function POST() {
+  const { session, response } = await requireAuth();
+  if (response) return response;
+  const userId = session.user.id;
+
+  try {
+    const defaultCurrency = await getDefaultCurrency(userId);
+
+    // Check caller's existing records to avoid duplicating demo entries on repeated clicks.
     const existing = await prisma.transaction.findMany({
+      where: { userId },
       select: {
         transactionDate: true,
         originalAmount: true,
@@ -65,6 +73,7 @@ export async function POST() {
 
       return prisma.transaction.create({
         data: {
+          userId,
           type: item.type,
           originalAmount: normalizedAmount,
           originalCurrency: item.originalCurrency,
@@ -96,18 +105,33 @@ export async function POST() {
 }
 
 export async function DELETE(request: NextRequest) {
+  const { session, response } = await requireAuth();
+  if (response) return response;
+  const userId = session.user.id;
+
   try {
     const scope = request.nextUrl.searchParams.get("scope") ?? "demo";
 
     if (scope === "all") {
-      const result = await prisma.transaction.deleteMany({});
+      const canClearAll =
+        Boolean(session.user.isDemo) || session.user.role === "ADMIN";
+      if (!canClearAll) {
+        return NextResponse.json(
+          { error: "Forbidden: clearing all transactions requires a demo or admin account." },
+          { status: 403 }
+        );
+      }
+
+      const result = await prisma.transaction.deleteMany({
+        where: { userId },
+      });
       return NextResponse.json({
         deletedCount: result.count,
         scope: "all",
       });
     }
 
-    // Default safe mode: only delete records matching the curated demo dataset.
+    // Default safe mode: only delete caller-owned records matching the curated demo dataset.
     const demoDescriptions = DEMO_TRANSACTIONS.map((item) => item.description);
     const demoKeys = new Set(
       DEMO_TRANSACTIONS.map(
@@ -117,7 +141,7 @@ export async function DELETE(request: NextRequest) {
     );
 
     const candidates = await prisma.transaction.findMany({
-      where: { description: { in: demoDescriptions } },
+      where: { userId, description: { in: demoDescriptions } },
       select: {
         id: true,
         transactionDate: true,
@@ -142,7 +166,7 @@ export async function DELETE(request: NextRequest) {
     }
 
     const result = await prisma.transaction.deleteMany({
-      where: { id: { in: idsToDelete } },
+      where: { userId, id: { in: idsToDelete } },
     });
 
     return NextResponse.json({

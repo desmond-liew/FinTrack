@@ -1,20 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { requireAuth } from "@/lib/auth-server";
 import { prisma } from "@/lib/prisma";
 import { SUPPORTED_CURRENCIES } from "@/lib/constants";
 import { getDefaultCurrency, recalculateAllTransactions } from "@/lib/fx";
 import { isServerEnvKeyConfigured } from "@/lib/byok";
+
+export const dynamic = "force-dynamic";
 
 const updateSettingsSchema = z.object({
   defaultCurrency: z.enum(SUPPORTED_CURRENCIES),
 });
 
 export async function GET() {
+  const { session, response } = await requireAuth();
+  if (response) return response;
+  const userId = session.user.id;
+
   try {
     const [defaultCurrency, transactionCount, cachedRatesCount] =
       await Promise.all([
-        getDefaultCurrency(),
-        prisma.transaction.count(),
+        getDefaultCurrency(userId),
+        prisma.transaction.count({ where: { userId } }),
         prisma.fxRateCache.count(),
       ]);
 
@@ -32,6 +39,10 @@ export async function GET() {
 }
 
 export async function PATCH(request: NextRequest) {
+  const { session, response } = await requireAuth();
+  if (response) return response;
+  const userId = session.user.id;
+
   try {
     const body = await request.json();
     const parsed = updateSettingsSchema.safeParse(body);
@@ -47,7 +58,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     const nextCurrency = parsed.data.defaultCurrency;
-    const currentCurrency = await getDefaultCurrency();
+    const currentCurrency = await getDefaultCurrency(userId);
 
     if (nextCurrency === currentCurrency) {
       return NextResponse.json({
@@ -57,14 +68,12 @@ export async function PATCH(request: NextRequest) {
       });
     }
 
-    // Recalculate all existing transactions FIRST so settings and amounts stay in sync.
-    const { recalculatedCount } = await recalculateAllTransactions(nextCurrency);
-
-    await prisma.appSetting.upsert({
-      where: { key: "defaultCurrency" },
-      update: { value: nextCurrency },
-      create: { key: "defaultCurrency", value: nextCurrency },
-    });
+    // Atomically recalculate caller's transactions and persist UserSetting together.
+    const { recalculatedCount } = await recalculateAllTransactions(
+      nextCurrency,
+      userId,
+      { persistSetting: true }
+    );
 
     return NextResponse.json({
       defaultCurrency: nextCurrency,

@@ -53,7 +53,7 @@ function normalizeCurrency(code: string): string {
  * Resolves the historical FX rate for a given date and currency pair.
  * - Returns rate "1.000000" for identical currencies.
  * - Clamps future dates to the latest available rate.
- * - Uses SQLite FxRateCache before querying Frankfurter API.
+ * - Uses PostgreSQL FxRateCache before querying Frankfurter API.
  * - Gracefully accepts nearest prior business day on weekends/holidays.
  */
 export async function getHistoricalFxRate(
@@ -79,7 +79,7 @@ export async function getHistoricalFxRate(
     };
   }
 
-  // 1. Check local SQLite cache first.
+  // 1. Check shared PostgreSQL cache first.
   const cached = await prisma.fxRateCache.findUnique({
     where: {
       requestedDate_baseCurrency_targetCurrency: {
@@ -137,7 +137,7 @@ export async function getHistoricalFxRate(
   const rate = roundFxRate(rawRate).toFixed(6);
   const effectiveDate = payload.date;
 
-  // 3. Persist in SQLite cache (upsert to guard against concurrent writes).
+  // 3. Persist in shared PostgreSQL cache (upsert to guard against concurrent writes).
   await prisma.fxRateCache.upsert({
     where: {
       requestedDate_baseCurrency_targetCurrency: {
@@ -173,25 +173,31 @@ export async function getHistoricalFxRate(
 }
 
 /**
- * Reads the persisted Global Default Currency (defaults to MYR).
+ * Reads a user's persisted default currency (falls back to DEFAULT_CURRENCY).
  */
-export async function getDefaultCurrency(): Promise<string> {
-  const setting = await prisma.appSetting.findUnique({
-    where: { key: "defaultCurrency" },
+export async function getDefaultCurrency(userId: string): Promise<string> {
+  const setting = await prisma.userSetting.findUnique({
+    where: { userId },
+    select: { defaultCurrency: true },
   });
-  return setting?.value || DEFAULT_CURRENCY;
+  return setting?.defaultCurrency || DEFAULT_CURRENCY;
 }
 
 /**
  * Recalculates defaultCurrencyAmount, appliedFxRate, and fxRateDate for all
- * existing transactions using each transaction's exact transactionDate FX rate.
+ * transactions owned by the given user using each transaction's exact
+ * transactionDate FX rate. When persistSetting is true, updates UserSetting
+ * in the exact same database transaction so amounts and currency stay atomic.
  */
 export async function recalculateAllTransactions(
-  newDefaultCurrencyInput: string
+  newDefaultCurrencyInput: string,
+  userId: string,
+  options?: { persistSetting?: boolean }
 ): Promise<{ recalculatedCount: number }> {
   const newDefaultCurrency = normalizeCurrency(newDefaultCurrencyInput);
 
   const transactions = await prisma.transaction.findMany({
+    where: { userId },
     select: {
       id: true,
       originalAmount: true,
@@ -199,10 +205,6 @@ export async function recalculateAllTransactions(
       transactionDate: true,
     },
   });
-
-  if (transactions.length === 0) {
-    return { recalculatedCount: 0 };
-  }
 
   // Deduplicate FX lookups across transactions sharing (date, currency).
   const rateCache = new Map<string, FxLookupResult>();
@@ -227,22 +229,32 @@ export async function recalculateAllTransactions(
     rateCache.set(key, fx);
   }
 
-  // Persist updates atomically inside a single SQLite transaction.
-  await prisma.$transaction(
-    transactions.map((tx) => {
-      const key = `${tx.transactionDate}|${tx.originalCurrency}`;
-      const fx = rateCache.get(key)!;
-      const converted = convertAmount(tx.originalAmount.toString(), fx.rate);
-      return prisma.transaction.update({
-        where: { id: tx.id },
-        data: {
-          defaultCurrencyAmount: converted,
-          appliedFxRate: fx.rate,
-          fxRateDate: fx.effectiveDate,
-        },
-      });
-    })
-  );
+  const ops = transactions.map((tx) => {
+    const key = `${tx.transactionDate}|${tx.originalCurrency}`;
+    const fx = rateCache.get(key)!;
+    const converted = convertAmount(tx.originalAmount.toString(), fx.rate);
+    return prisma.transaction.updateMany({
+      where: { id: tx.id, userId },
+      data: {
+        defaultCurrencyAmount: converted,
+        appliedFxRate: fx.rate,
+        fxRateDate: fx.effectiveDate,
+      },
+    });
+  });
+
+  if (options?.persistSetting) {
+    await prisma.$transaction([
+      ...ops,
+      prisma.userSetting.upsert({
+        where: { userId },
+        update: { defaultCurrency: newDefaultCurrency },
+        create: { userId, defaultCurrency: newDefaultCurrency },
+      }),
+    ]);
+  } else if (ops.length > 0) {
+    await prisma.$transaction(ops);
+  }
 
   return { recalculatedCount: transactions.length };
 }
