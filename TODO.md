@@ -55,3 +55,41 @@ Each milestone is designed to be independently runnable, verifiable, committed, 
 - [x] Perform end-to-end QA across desktop, mobile (checking zero horizontal overflow), no-key graceful degradation, and print preview.
 - [x] Update `README.md` with final setup instructions, feature demo guide, and Vercel + Cloud Postgres deployment guide.
 - [x] **Verify:** `npm run build` succeeds cleanly with zero TypeScript/lint errors; PWA manifest validates; A4 print preview renders cleanly from both desktop and mobile viewports.
+
+---
+
+## Public Multi-user Upgrade (Neon PostgreSQL + Better Auth)
+
+> **Phase 1 Scope:** Email/password auth with database-backed sessions, strict per-user data isolation, one-click Demo account, and BYOK sign-out cleanup.
+> **Deferred to Phase 2:** Email verification, password reset (Resend/SMTP), and login rate limiting (Redis/Upstash).
+
+### Multi-User Milestone 1: Docs Sync, PostgreSQL Migration Baseline & Multi-User Schema
+- [x] Sync outdated SQLite references in `README.md`, `SPEC.md`, `TODO.md`, and `.agent/rules/project-rules.md` to Neon PostgreSQL + Prisma.
+- [x] Expand `.env.example` with `DATABASE_URL`, `DIRECT_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `DEMO_USER_EMAIL`, and `DEMO_USER_PASSWORD` placeholders.
+- [x] Add `directUrl = env("DIRECT_URL")` to `prisma/schema.prisma`.
+- [x] Run read-only inspection SQL on the Neon test branch (`dev`) to verify `_prisma_migrations`, existing tables, indexes, and row counts.
+- [x] Align PostgreSQL baseline migration (replace legacy SQLite migration history) and resolve baseline on the Neon test branch.
+- [x] Apply Expand migration: add `User`, `Session`, `Account`, `Verification`, `UserSetting`, and nullable `Transaction.userId` (keeping `FxRateCache` global).
+- [x] Run idempotent admin backfill script (`better-auth` password hashing via `ADMIN_EMAIL` / `ADMIN_PASSWORD`) to assign legacy transactions and `defaultCurrency` to the designated admin account.
+- [x] Apply Contract migration: alter `Transaction.userId` to `NOT NULL` after verifying zero null rows.
+- [x] **Verify:** `prisma validate`, `prisma generate`, and `prisma migrate status` pass on the Neon test branch with zero data loss.
+
+### Multi-User Milestone 2: Better Auth Core Loop
+- [ ] Install and configure `better-auth` with `prismaAdapter(prisma, { provider: "postgresql" })`, email/password auth, and database-backed sessions.
+- [ ] Add `/api/auth/[...all]` route handler, server-side `requireAuth()` helper, and auth client utility.
+- [ ] Build responsive Sign In / Sign Up pages and navigation session controls (with Sign Out).
+- [ ] Add route protection redirecting unauthenticated visitors to Sign In while keeping public assets and auth routes accessible.
+- [ ] **Verify:** Sign up, sign in, session persistence across reloads, and sign out work end-to-end on Neon `dev` branch.
+
+### Multi-User Milestone 3: API Auth Guards, `userId` Data Isolation & `UserSetting` Migration
+- [ ] Refactor `src/lib/fx.ts` so `getDefaultCurrency(userId)` and `recalculateAllTransactions(currency, userId)` operate strictly on `UserSetting` and caller-owned transactions.
+- [ ] Require authentication and enforce `userId` scoping across all 9 API routes (`transactions`, `transactions/[id]`, `settings`, `demo/seed`, `import/csv`, `reports`, `ai/parse-transaction`, `ai/map-csv`, `fx`).
+- [ ] Update `AppContext.tsx` and client views to handle auth state, per-user settings, and `401` redirects cleanly.
+- [ ] **Verify:** Cross-user access checks return `401`/`404`, global recalculation affects only the active user, and `FxRateCache` remains shared.
+
+### Multi-User Milestone 4: One-Click Demo Account, BYOK Sign-Out Cleanup & Isolation Tests
+- [ ] Implement `POST /api/auth/demo` using server-side `DEMO_USER_EMAIL` / `DEMO_USER_PASSWORD` credentials (never hardcoded on client) and add **Try Demo Account** on the login page.
+- [ ] Clear `localStorage` BYOK key on sign-out and namespace the storage key per user ID.
+- [ ] Add Vitest API isolation tests and Playwright E2E tests (multi-user isolation, Demo login, BYOK sign-out cleanup).
+- [ ] Verify Vercel Preview + Neon branch deployment workflow before promoting to production.
+- [ ] **Verify:** All automated isolation tests and `npm run build` pass cleanly.

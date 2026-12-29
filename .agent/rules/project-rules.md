@@ -29,7 +29,7 @@ These rules govern all design, implementation, documentation, and version-contro
 4. **Weekend / Holiday FX Fallback:**
    - When querying historical rates (e.g., via Frankfurter API), gracefully accept the nearest prior business day's rate if the transaction occurred on a weekend or holiday.
    - Clamp future dates to the latest available business-day rate.
-   - Cache all fetched FX rates locally in SQLite to minimize external requests and ensure determinism.
+   - Cache all fetched FX rates in PostgreSQL (Neon) to minimize external requests and ensure determinism.
 5. **Temporary Report Currency Override:**
    - The Financial Report & Graph page initially defaults to the Global Default Currency.
    - Users may temporarily switch the report currency (e.g., to `JPY`) via React local state (`useState`)—**never** mutating the persisted Global Default Currency.

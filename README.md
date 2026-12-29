@@ -14,8 +14,8 @@ Designed for both desktop and mobile workflows, FinTrack combines deterministic 
   Type or dictate transactions in **any language** (with a quick `EN / ZH / MS` speech-locale toggle via the Web Speech API and graceful fallback when unsupported). Gemini parses the input, normalizes the category and description into clean English, and prepares a structured draft.
 - **Mandatory Preview-Edit-Confirm Loop**
   Submitting natural-language input never writes blindly to the database. FinTrack resolves the exact `transactionDate` historical FX rate and presents an interactive preview showing parsed fields, the applied rate (plus effective rate date if weekend/holiday fallback occurred), and the converted Global Default Currency amount. Editing any field recalculates the preview live before the user clicks **Confirm & Save**.
-- **Historical FX Engine & Dynamic Global Recalculation**
-  Every transaction stores its immutable source-of-truth values (`originalAmount`, `originalCurrency`, `transactionDate`) alongside cached converted values (`defaultCurrencyAmount`, `appliedFxRate`, `fxRateDate`). Changing the Global Default Currency (e.g., `MYR → SGD`) triggers an atomic backend recalculation across all historical records using each transaction's exact transaction-date exchange rate. Rates are cached locally in SQLite with automatic weekend/holiday fallback to the nearest prior business day and future-date clamping.
+  - **Historical FX Engine & Dynamic Global Recalculation**
+  Every transaction stores its immutable source-of-truth values (`originalAmount`, `originalCurrency`, `transactionDate`) alongside cached converted values (`defaultCurrencyAmount`, `appliedFxRate`, `fxRateDate`). Changing the Global Default Currency (e.g., `MYR → SGD`) triggers an atomic backend recalculation across all historical records using each transaction's exact transaction-date exchange rate. Rates are cached in PostgreSQL (Neon) with automatic weekend/holiday fallback to the nearest prior business day and future-date clamping.
 - **Global Default vs. Ephemeral Report Currency Isolation**
   The Reports & Statements view defaults to the persisted Global Default Currency and offers an **ephemeral currency switcher** backed purely by React local state (`useState`). Users can inspect multi-period reports (`Monthly`, `Quarterly`, `Yearly`, `Custom`) in another currency (e.g., `JPY`) with dynamic historical per-transaction FX conversion without mutating global settings. Navigating away resets the report view to the Global Default Currency.
 - **Universal Bank CSV Importer with AI Column Mapping**
@@ -33,12 +33,12 @@ Designed for both desktop and mobile workflows, FinTrack combines deterministic 
 
 - **Framework:** Next.js 15 (App Router) + TypeScript
 - **Styling:** Tailwind CSS v4 (Mobile-First + `@media print` A4 stylesheet)
-- **Database & ORM:** PostgreSQL (Neon) + Prisma ORM (easily switchable to Postgres for cloud deployment)
+- **Database & ORM:** PostgreSQL (Neon) + Prisma ORM
 - **Precision Math:** `decimal.js`
 - **Data Visualization:** Recharts
 - **CSV Parsing:** PapaParse
 - **Voice Input:** Browser Web Speech API (`EN / ZH / MS` toggle)
-- **FX Rates:** Frankfurter Historical FX API (cached locally in SQLite)
+- **FX Rates:** Frankfurter Historical FX API (cached in Neon PostgreSQL)
 - **AI Parsing:** Google Gemini API (`@google/genai`, BYOK via `localStorage` → `x-gemini-api-key` header, with `.env` fallback)
 - **PWA:** Next.js `manifest.ts` + scalable SVG icons
 
@@ -59,8 +59,10 @@ Designed for both desktop and mobile workflows, FinTrack combines deterministic 
    ```bash
    cp .env.example .env.local
    ```
-   - `DATABASE_URL` defaults to SQLite (`file:./dev.db`).
+   - `DATABASE_URL` — your Neon PostgreSQL pooled connection string (`-pooler` endpoint).
+   - `DIRECT_URL` — your Neon PostgreSQL direct (non-pooled) connection string required by Prisma Migrate.
    - `GEMINI_API_KEY` is optional—you can supply a key anytime in the UI via **Add AI Key** (stored only in browser `localStorage`).
+   - `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `DEMO_USER_EMAIL`, and `DEMO_USER_PASSWORD` are prepared for the Public Multi-user upgrade (Better Auth).
 4. **Generate Prisma client & apply migrations:**
    ```bash
    npx prisma generate
@@ -93,28 +95,31 @@ Designed for both desktop and mobile workflows, FinTrack combines deterministic 
 
 ---
 
-## Deploying to Vercel + Cloud Postgres
+## Deploying to Vercel + Neon PostgreSQL
 
-SQLite is ideal for local development, but Vercel serverless functions require a persistent cloud database such as **Vercel Postgres / Neon / Supabase Postgres**.
+FinTrack uses **Neon PostgreSQL** with Prisma ORM for persistent cloud storage and supports Neon database branching for safe preview deployments and migrations.
 
-1. **Switch Prisma provider to PostgreSQL:**
-   In `prisma/schema.prisma`, change the datasource provider:
+1. **Ensure Prisma datasource uses pooled and direct URLs:**
+   In `prisma/schema.prisma`, configure both `url` (pooled) and `directUrl` (non-pooled for migrations):
    ```prisma
    datasource db {
-     provider = "postgresql"
-     url      = env("DATABASE_URL")
+     provider  = "postgresql"
+     url       = env("DATABASE_URL")
+     directUrl = env("DIRECT_URL")
    }
    ```
-2. **Provision a Cloud Postgres database** (e.g., Neon, Supabase, or Vercel Postgres) and copy its connection string.
+2. **Provision a Neon PostgreSQL database** and copy both the pooled connection string (`DATABASE_URL`) and the direct connection string (`DIRECT_URL`).
 3. **Set environment variables in Vercel Project Settings:**
-   - `DATABASE_URL` — your Postgres connection string (use a pooled URL for serverless runtimes if available)
+   - `DATABASE_URL` — Neon pooled connection string for serverless runtime
+   - `DIRECT_URL` — Neon direct connection string for Prisma migrations
    - `GEMINI_API_KEY` — *(optional)* server-side fallback key; users can still bring their own key via the UI
-4. **Update build command (recommended):**
-   Set the Vercel build command to:
+   - `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `DEMO_USER_EMAIL`, `DEMO_USER_PASSWORD` — for Public Multi-user authentication & demo account (see `.env.example`)
+4. **Run migrations safely (test on a Neon branch first):**
    ```bash
-   npx prisma generate && npx prisma db push && next build
+   npx prisma generate
+   npx prisma migrate deploy
    ```
-   *(Or run `npx prisma migrate deploy` against the production database after generating PostgreSQL migrations.)*
+   *(For Vercel builds, run `npx prisma generate && next build`, and apply `prisma migrate deploy` explicitly against the target Neon branch before promoting.)*
 5. **Deploy:**
    Push to `main` (or run `vercel --prod`). Vercel will build and serve FinTrack along with `/manifest.webmanifest`.
 
@@ -123,7 +128,7 @@ SQLite is ideal for local development, but Vercel serverless functions require a
 ## Security & Privacy
 
 - API keys are never hardcoded or committed. Users can supply their own Gemini API key in the browser (`localStorage`), forwarded per request via `x-gemini-api-key`, with an optional server-side `.env` fallback.
-- Local SQLite databases (`*.db`, `*.sqlite`), environment files (`.env*`), and personal CSV exports (`data/`) are excluded via `.gitignore`.
+- Environment files (`.env*`), local database files (`*.db`, `*.sqlite`), and personal CSV exports (`data/`) are excluded via `.gitignore`.
 - During AI CSV auto-mapping, only headers and the first 5 sample rows are transmitted to Gemini—never the entire statement.
 
 ---

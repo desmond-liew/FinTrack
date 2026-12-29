@@ -9,7 +9,7 @@
 | --- | --- | --- |
 | Framework | Next.js (App Router) + TypeScript | Full-stack web application & API routes |
 | Styling | Tailwind CSS | Mobile-first responsive UI + `@media print` A4 stylesheet |
-| Database & ORM | SQLite + Prisma | Local persistence for settings, transactions, and FX rate cache |
+| Database & ORM | Neon PostgreSQL + Prisma | Cloud persistence for settings, transactions, auth sessions, and FX rate cache |
 | Precision Math | `decimal.js` | Exact monetary arithmetic & FX conversions (no JS floats) |
 | Charts | Recharts | Trend charts, category breakdowns, KPI visualizations |
 | CSV Parsing | PapaParse | Client/server CSV ingestion & validation |
@@ -18,7 +18,9 @@
 | AI Engine | Google Gemini API | Multilingual transaction parsing & CSV column auto-mapping |
 | PWA | Web App Manifest & Icons | Installable mobile & desktop web app experience |
 
-## 3. Data Model (Prisma + SQLite)
+## 3. Data Model (Prisma + Neon PostgreSQL)
+
+> **Multi-user Upgrade (Planned):** Phase 1 introduces Better Auth tables (`User`, `Session`, `Account`, `Verification`), per-user `UserSetting`, and `Transaction.userId` (with `FxRateCache` remaining globally shared). Legacy `AppSetting` is retained temporarily during the transition.
 
 ### `AppSetting`
 Persists global configuration such as the user's Global Default Currency.
@@ -64,7 +66,7 @@ Caches historical FX rates locally to avoid redundant API calls and preserve det
   1. **Manual Form:** `EXPENSE` / `INCOME`, amount, currency, `transactionDate`, category, description.
   2. **AI Multilingual Quick-Add:** Accepts natural-language text or microphone voice dictation via the Browser Web Speech API with a quick locale toggle (`EN` / `ZH` / `MS`) and graceful fallback message when the browser lacks speech recognition support.
 - **Mandatory Preview-Edit-Confirm Loop:**
-  - Submitting natural-language input **never** saves directly to SQLite.
+  - Submitting natural-language input **never** saves directly to PostgreSQL.
   - The API parses multilingual input using Gemini, normalizes `category` and `description` into English, retrieves the `transactionDate` historical FX rate, and returns a structured draft.
   - An interactive **Transaction Preview** displays every field, the exact `appliedFxRate` (and `effectiveDate` if weekend/holiday fallback occurred), and the converted Global Default Currency amount.
   - Editing any field (`originalAmount`, `originalCurrency`, `transactionDate`, etc.) live-recalculates the preview using `decimal.js` and refreshed FX rates when needed.
@@ -85,7 +87,7 @@ Caches historical FX rates locally to avoid redundant API calls and preserve det
 - **Identity Rule:** If `baseCurrency === targetCurrency`, returns rate `1` immediately.
 - **Future Date Clamping:** Any `transactionDate` in the future is clamped to the latest available business-day rate.
 - **Weekend/Holiday Fallback:** Queries Frankfurter API (`/YYYY-MM-DD?from=BASE&to=TARGET`), accepting the nearest prior business day's rate returned in the response's `date` field.
-- **SQLite Cache:** Checks `FxRateCache` first before making external HTTP requests; stores both `requestedDate` and `effectiveDate`.
+- **PostgreSQL Cache:** Checks `FxRateCache` first before making external HTTP requests; stores both `requestedDate` and `effectiveDate`.
 - **Precision:** Uses `decimal.js` for all conversions and rounding (`2` decimal places for fiat display; higher precision for stored rates).
 
 ### (e) Multi-Period Financial Report & Analytics Graph with Ephemeral Currency Switcher
@@ -120,7 +122,7 @@ Caches historical FX rates locally to avoid redundant API calls and preserve det
 
 ## 6. Key API Routes (Planned)
 - `GET / PATCH /api/settings` — Read/update Global Default Currency (triggers historical FX recalculation on change).
-- `GET /api/fx` — Lookup historical FX rate with SQLite caching and fallback rules.
+- `GET /api/fx` — Lookup historical FX rate with PostgreSQL caching and fallback rules.
 - `GET / POST /api/transactions` — List and create transactions (`POST` validates and computes FX server-side).
 - `GET / PATCH / DELETE /api/transactions/[id]` — Read, update, or delete a single transaction.
 - `POST /api/ai/parse-transaction` — Parse multilingual voice/text input via Gemini + resolve historical FX preview (BYOK header with `.env` fallback).

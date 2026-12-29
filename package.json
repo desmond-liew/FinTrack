@@ -13,6 +13,7 @@
   "dependencies": {
     "@google/genai": "^1.0.0",
     "@prisma/client": "^6.6.0",
+    "better-auth": "^1.7.32",
     "decimal.js": "^10.5.0",
     "lucide-react": "^0.511.0",
     "next": "^15.3.2",
