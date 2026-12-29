@@ -1,27 +1,29 @@
 # FinTrack
 **Live Demo:** https://fintrack-lake-six.vercel.app/
-> **Status:** **Multi-User Upgrade In Progress (`feat/multi-user`)** — Core single-user features (7 milestones) are complete, and Public Multi-user Milestones 1–4 (Neon PostgreSQL migrations, Better Auth, strict `userId` isolation, one-click Demo account, and BYOK sign-out cleanup) are implemented and verified on the Neon `dev` branch.
+> **Status:** **Production Live (Multi-User)** — All 7 core single-user milestones plus multi-user milestones (Neon PostgreSQL migrations, Better Auth, strict `userId` isolation, one-click Demo sandbox account, and BYOK sign-out cleanup) are deployed on `main` and verified on Neon `production`.
 
 **FinTrack** is a high-precision, responsive **multi-currency personal finance tracking and reporting system** built as a Web App + Mobile PWA with **BYOK (Bring Your Own Key)** Gemini AI support.
 
-Designed for both desktop and mobile workflows, FinTrack combines deterministic financial accounting (exact historical FX rates and arbitrary-precision decimal arithmetic) with pragmatic AI automation—while remaining **100% functional without an API key**.
+Designed for both desktop and mobile workflows, FinTrack combines deterministic financial accounting (exact historical FX rates and arbitrary-precision decimal arithmetic) with pragmatic AI automation—while all core non-AI features remain fully functional without an API key.
 
 ---
 
 ## Key Engineering Highlights
 
+- **Multi-User Auth & Strict Per-User Isolation**
+  Built with Better Auth email/password sessions, route middleware, and API auth guards. Every transaction and setting is scoped strictly by `userId`. Shared Demo accounts run in an isolated sandbox and are blocked from calling server-side AI keys, while client-side BYOK keys in `localStorage` are cleared automatically on sign-out.
 - **Multilingual Voice & Natural Language Entry**
   Type or dictate transactions in **any language** (with a quick `EN / ZH / MS` speech-locale toggle via the Web Speech API and graceful fallback when unsupported). Gemini parses the input, normalizes the category and description into clean English, and prepares a structured draft.
 - **Mandatory Preview-Edit-Confirm Loop**
   Submitting natural-language input never writes blindly to the database. FinTrack resolves the exact `transactionDate` historical FX rate and presents an interactive preview showing parsed fields, the applied rate (plus effective rate date if weekend/holiday fallback occurred), and the converted Global Default Currency amount. Editing any field recalculates the preview live before the user clicks **Confirm & Save**.
-  - **Historical FX Engine & Dynamic Global Recalculation**
-  Every transaction stores its immutable source-of-truth values (`originalAmount`, `originalCurrency`, `transactionDate`) alongside cached converted values (`defaultCurrencyAmount`, `appliedFxRate`, `fxRateDate`). Changing the Global Default Currency (e.g., `MYR → SGD`) triggers an atomic backend recalculation across all historical records using each transaction's exact transaction-date exchange rate. Rates are cached in PostgreSQL (Neon) with automatic weekend/holiday fallback to the nearest prior business day and future-date clamping.
+- **Historical FX Engine & Dynamic Global Recalculation**
+  Every transaction stores its immutable source-of-truth values (`originalAmount`, `originalCurrency`, `transactionDate`) alongside cached converted values (`defaultCurrencyAmount`, `appliedFxRate`, `fxRateDate`). Changing the Global Default Currency (e.g., `MYR → SGD`) triggers an atomic backend recalculation across the user's historical records using each transaction's exact transaction-date exchange rate. Rates are cached in PostgreSQL (Neon) with automatic weekend/holiday fallback to the nearest prior business day and future-date clamping.
 - **Global Default vs. Ephemeral Report Currency Isolation**
   The Reports & Statements view defaults to the persisted Global Default Currency and offers an **ephemeral currency switcher** backed purely by React local state (`useState`). Users can inspect multi-period reports (`Monthly`, `Quarterly`, `Yearly`, `Custom`) in another currency (e.g., `JPY`) with dynamic historical per-transaction FX conversion without mutating global settings. Navigating away resets the report view to the Global Default Currency.
 - **Universal Bank CSV Importer with AI Column Mapping**
   Upload CSV statements from any bank via PapaParse. When a Gemini API key is configured, only the headers and first 5 sample rows are sent to auto-detect column mappings (`Date`, `Description`, `Amount / Debit / Credit`, `Type`, `Currency`). Full manual column mapping, duplicate detection warnings, editable previews, and batch historical FX conversion are built in.
 - **Graceful Degradation & One-Click Demo Mode**
-  All core non-AI features—manual entry, historical FX conversion, multi-period charts, temporary currency overrides, manual CSV mapping, and PDF printing—work completely without a Gemini API key. A one-click **Load Sample Demo Data** button lets reviewers immediately explore realistic multi-currency reports.
+  All core non-AI features—manual entry, historical FX conversion, multi-period charts, temporary currency overrides, manual CSV mapping, and PDF printing—work completely without a Gemini API key. A one-click **Try Demo Account** button lets visitors immediately explore a sandboxed account pre-seeded with realistic multi-currency reports (with **Reset Demo Data** to restore it anytime).
 - **Arbitrary-Precision Arithmetic (`decimal.js`)**
   All monetary calculations, FX conversions, and report aggregations use `decimal.js` (never raw JavaScript floating-point math) to prevent rounding drift.
 - **Responsive Mobile-First UI, PWA & A4 Print-Ready Statements**
@@ -34,12 +36,13 @@ Designed for both desktop and mobile workflows, FinTrack combines deterministic 
 - **Framework:** Next.js 15 (App Router) + TypeScript
 - **Styling:** Tailwind CSS v4 (Mobile-First + `@media print` A4 stylesheet)
 - **Database & ORM:** PostgreSQL (Neon) + Prisma ORM
+- **Authentication:** Better Auth (email/password sessions + per-user `userId` isolation)
 - **Precision Math:** `decimal.js`
 - **Data Visualization:** Recharts
 - **CSV Parsing:** PapaParse
 - **Voice Input:** Browser Web Speech API (`EN / ZH / MS` toggle)
 - **FX Rates:** Frankfurter Historical FX API (cached in Neon PostgreSQL)
-- **AI Parsing:** Google Gemini API (`@google/genai`, BYOK via `localStorage` → `x-gemini-api-key` header, with `.env` fallback)
+- **AI Parsing:** Google Gemini API (`@google/genai`, BYOK via `localStorage` → `x-gemini-api-key` header, with `.env` fallback disabled for Demo accounts)
 - **PWA:** Next.js `manifest.ts` + scalable SVG icons
 
 ---
@@ -48,25 +51,27 @@ Designed for both desktop and mobile workflows, FinTrack combines deterministic 
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/desmond-liew/FinTrack.git
+   git clone [https://github.com/desmond-liew/FinTrack.git](https://github.com/desmond-liew/FinTrack.git)
    cd FinTrack
    ```
 2. **Install dependencies:**
    ```bash
    npm install
    ```
-3. **Configure environment variables (optional):**
+3. **Configure environment variables:**
    ```bash
-   cp .env.example .env.local
+   cp .env.example .env
    ```
    - `DATABASE_URL` — your Neon PostgreSQL pooled connection string (`-pooler` endpoint).
    - `DIRECT_URL` — your Neon PostgreSQL direct (non-pooled) connection string required by Prisma Migrate.
-   - `GEMINI_API_KEY` is optional—you can supply a key anytime in the UI via **Add AI Key** (stored only in browser `localStorage`).
-   - `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `DEMO_USER_EMAIL`, and `DEMO_USER_PASSWORD` are prepared for the Public Multi-user upgrade (Better Auth).
-4. **Generate Prisma client & apply migrations:**
+   - `BETTER_AUTH_SECRET` & `BETTER_AUTH_URL` — required for Better Auth sessions (set `BETTER_AUTH_URL=http://localhost:3000` locally).
+   - `DEMO_USER_EMAIL` & `DEMO_USER_PASSWORD` — required to seed and enable the one-click Demo sandbox account (`ADMIN_EMAIL` / `ADMIN_PASSWORD` are only needed if running `backfill-admin-owner.ts` on a legacy single-user database).
+   - `GEMINI_API_KEY` — *(optional)* server-side fallback key; you can also supply a key anytime in the UI via **Add AI Key** (stored only in browser `localStorage`).
+4. **Generate Prisma client, apply migrations, and (optionally) seed the Demo account:**
    ```bash
    npx prisma generate
    npx prisma migrate dev
+   node prisma/scripts/seed-demo-user.ts
    ```
 5. **Run the development server:**
    ```bash
@@ -78,10 +83,10 @@ Designed for both desktop and mobile workflows, FinTrack combines deterministic 
 
 ## Feature Walkthrough & Demo Guide
 
-1. **Load Sample Multi-Currency Data (No API Key Required)**
-   On the **Dashboard** (or **Settings**), click **Load Sample Demo Data** to populate realistic multi-currency transactions across multiple months (`MYR`, `SGD`, `USD`, `JPY`, `EUR`, etc.) with exact historical FX rates.
+1. **One-Click Demo Account or Sign Up (No API Key Required)**
+   From `/login`, click **Try Demo Account** to enter a sandboxed account pre-seeded with realistic multi-currency transactions across multiple months (`MYR`, `SGD`, `USD`, `JPY`, `EUR`, etc.) and exact historical FX rates (use **Reset Demo Data** anytime to restore it), or create your own isolated account via **Sign Up**.
 2. **Global Default Currency Recalculation**
-   Use the currency selector in the top-right header (e.g., switch `MYR → SGD`). Every transaction in the database is atomically recalculated using its exact `transactionDate` historical FX rate.
+   Use the currency selector in the top-right header (e.g., switch `MYR → SGD`). Every transaction belonging to your account is atomically recalculated using its exact `transactionDate` historical FX rate.
 3. **Manual & AI Multilingual Entry**
    Visit **Transactions** to add records manually or use **AI Quick-Add** (keyboard or Web Speech API dictation in `EN / ZH / MS`). Pressing Enter/Submit opens an interactive **Transaction Preview**—edit any field to recalculate live, then click **Confirm & Save**.
 4. **Universal Bank CSV Import**
@@ -110,13 +115,14 @@ FinTrack uses **Neon PostgreSQL** with Prisma ORM for persistent cloud storage a
    ```
 2. **Provision a Neon PostgreSQL database** and copy both the pooled connection string (`DATABASE_URL`) and the direct connection string (`DIRECT_URL`).
 3. **Set environment variables in Vercel Project Settings (separating Preview vs. Production):**
-   - **Preview:** MUST point `DATABASE_URL` and `DIRECT_URL` to your Neon **`dev`** branch (never `production`).
-   - **Production:** Point `DATABASE_URL` and `DIRECT_URL` to your Neon **`production`** branch.
+   - **Preview:** MUST point `DATABASE_URL` and `DIRECT_URL` to your Neon **`dev`** branch (never `production`), with its own `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `DEMO_USER_EMAIL`, and `DEMO_USER_PASSWORD`.
+   - **Production:** Point `DATABASE_URL` and `DIRECT_URL` to your Neon **`production`** branch, with separate Production values for `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (your production `https://` domain, no trailing slash), `DEMO_USER_EMAIL`, and `DEMO_USER_PASSWORD` for authentication and the server-side `POST /api/demo/login` sandbox (see `.env.example`; never expose demo passwords via `NEXT_PUBLIC_*`).
    - `GEMINI_API_KEY` — *(optional)* server-side fallback key; blocked for shared Demo accounts so visitors bring their own key via the UI or use manual mode.
-   - `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (production domain for Production), `DEMO_USER_EMAIL`, `DEMO_USER_PASSWORD` — for authentication and the server-side `POST /api/demo/login` sandbox (see `.env.example`; never expose demo passwords via `NEXT_PUBLIC_*`).
-4. **Run migrations safely (STRICT `0 -> 1 -> backfill -> 2` sequence for existing Production DB):**
-   Follow [`prisma/migrations/MIGRATION_RUNBOOK.md`](prisma/migrations/MIGRATION_RUNBOOK.md) step by step—do **not** skip `backfill-admin-owner.ts` between migration `1` and migration `2` on a non-empty database.
-   After schema verification completes, seed the shared Demo account:
+4. **Run migrations safely:**
+   - **Fresh empty database:** run `npx prisma migrate deploy`.
+   - **Upgrading an existing non-empty single-user database:** follow [`prisma/migrations/MIGRATION_RUNBOOK.md`](prisma/migrations/MIGRATION_RUNBOOK.md) strictly (`0 -> 1 -> backfill-admin-owner.ts -> 2`); do **not** skip `backfill-admin-owner.ts` between migration `1` and migration `2`.
+
+   After schema verification completes, seed the shared Demo account (using credentials matching the target environment):
    ```bash
    node prisma/scripts/seed-demo-user.ts
    ```
@@ -128,7 +134,9 @@ FinTrack uses **Neon PostgreSQL** with Prisma ORM for persistent cloud storage a
 
 ## Security & Privacy
 
-- API keys are never hardcoded or committed. Users can supply their own Gemini API key in the browser (`localStorage`), forwarded per request via `x-gemini-api-key`, with an optional server-side `.env` fallback.
+- API keys are never hardcoded or committed. Users can supply their own Gemini API key in the browser (`localStorage`), forwarded per request via `x-gemini-api-key`, with an optional server-side `.env` fallback (disabled for Demo accounts).
+- All protected routes and API endpoints verify sessions via Better Auth and enforce strict per-user `userId` scoping.
+- Demo credentials stay strictly server-side (`DEMO_USER_EMAIL` / `DEMO_USER_PASSWORD`, never `NEXT_PUBLIC_*`), Demo accounts cannot consume the server-side `GEMINI_API_KEY`, and browser-stored BYOK keys are cleared on sign-out.
 - Environment files (`.env*`), local database files (`*.db`, `*.sqlite`), and personal CSV exports (`data/`) are excluded via `.gitignore`.
 - During AI CSV auto-mapping, only headers and the first 5 sample rows are transmitted to Gemini—never the entire statement.
 
