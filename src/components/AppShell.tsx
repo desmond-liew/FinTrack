@@ -1,7 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   ArrowLeftRight,
@@ -11,9 +12,12 @@ import {
   Wallet,
   KeyRound,
   Loader2,
+  LogOut,
   X,
 } from "lucide-react";
+import { signOut, useSession } from "@/lib/auth-client";
 import { SUPPORTED_CURRENCIES } from "@/lib/constants";
+import { isAuthRoute } from "@/lib/safe-redirect";
 import { useAppContext } from "@/components/AppContext";
 import { ByokModal } from "@/components/ByokModal";
 
@@ -32,6 +36,10 @@ const NAV_ITEMS = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { data: session } = useSession();
+  const [isSigningOut, setIsSigningOut] = useState(false);
+
   const {
     defaultCurrency,
     isUpdatingCurrency,
@@ -40,7 +48,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     openByokModal,
     notice,
     dismissNotice,
+    showNotice,
   } = useAppContext();
+
+  if (isAuthRoute(pathname)) {
+    return (
+      <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-slate-50 text-slate-900">
+        {children}
+      </div>
+    );
+  }
+
+  const handleSignOut = async () => {
+    if (isSigningOut) return;
+    setIsSigningOut(true);
+    try {
+      const result = await signOut();
+      if (result?.error) {
+        showNotice("error", result.error.message || "Failed to sign out.");
+        return;
+      }
+      router.push("/login");
+      router.refresh();
+    } catch {
+      showNotice("error", "Network error while signing out.");
+    } finally {
+      setIsSigningOut(false);
+    }
+  };
 
   const isActive = (href: string) => {
     if (href === "/") return pathname === "/";
@@ -91,6 +126,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className="border-t border-slate-200 p-4">
+          {session?.user && (
+            <div className="mb-3 min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+              <p className="truncate text-xs font-semibold text-slate-800">
+                {session.user.name || "Account"}
+              </p>
+              <p className="truncate text-[11px] text-slate-500">
+                {session.user.email}
+              </p>
+              <button
+                type="button"
+                onClick={() => void handleSignOut()}
+                disabled={isSigningOut}
+                className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-60"
+              >
+                {isSigningOut ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <LogOut className="h-3.5 w-3.5" />
+                )}
+                <span>{isSigningOut ? "Signing out..." : "Sign Out"}</span>
+              </button>
+            </div>
+          )}
           <p className="text-xs font-medium text-slate-500">
             Historical FX &bull; Decimal.js
           </p>
@@ -166,6 +224,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     : "Add AI Key"}
               </span>
             </button>
+
+            {/* Mobile Sign Out Button (< 768px) */}
+            {session?.user && (
+              <button
+                type="button"
+                onClick={() => void handleSignOut()}
+                disabled={isSigningOut}
+                className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-1.5 text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60 md:hidden"
+                aria-label="Sign Out"
+                title="Sign Out"
+              >
+                {isSigningOut ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <LogOut className="h-4 w-4" />
+                )}
+              </button>
+            )}
           </div>
         </header>
 

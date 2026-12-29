@@ -75,11 +75,11 @@ Each milestone is designed to be independently runnable, verifiable, committed, 
 - [x] **Verify:** `prisma validate`, `prisma generate`, and `prisma migrate status` pass on the Neon test branch with zero data loss.
 
 ### Multi-User Milestone 2: Better Auth Core Loop
-- [ ] Install and configure `better-auth` with `prismaAdapter(prisma, { provider: "postgresql" })`, email/password auth, and database-backed sessions.
-- [ ] Add `/api/auth/[...all]` route handler, server-side `requireAuth()` helper, and auth client utility.
-- [ ] Build responsive Sign In / Sign Up pages and navigation session controls (with Sign Out).
-- [ ] Add route protection redirecting unauthenticated visitors to Sign In while keeping public assets and auth routes accessible.
-- [ ] **Verify:** Sign up, sign in, session persistence across reloads, and sign out work end-to-end on Neon `dev` branch.
+- [x] Install and configure `better-auth` with `prismaAdapter(prisma, { provider: "postgresql" })`, email/password auth, and database-backed sessions.
+- [x] Add `/api/auth/[...all]` route handler, server-side `requireAuth()` helper, and auth client utility.
+- [x] Build responsive Sign In / Sign Up pages and navigation session controls (with Sign Out).
+- [x] Add route protection redirecting unauthenticated visitors to Sign In while keeping public assets and auth routes accessible.
+- [x] **Verify:** Sign up, sign in, session persistence across reloads, and sign out work end-to-end on Neon `dev` branch.
 
 ### Multi-User Milestone 3: API Auth Guards, `userId` Data Isolation & `UserSetting` Migration
 - [ ] Refactor `src/lib/fx.ts` so `getDefaultCurrency(userId)` and `recalculateAllTransactions(currency, userId)` operate strictly on `UserSetting` and caller-owned transactions.

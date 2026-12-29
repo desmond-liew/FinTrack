@@ -7,8 +7,10 @@ import {
   useEffect,
   useState,
 } from "react";
+import { usePathname } from "next/navigation";
 import { BYOK_STORAGE_KEY } from "@/lib/byok";
 import { DEFAULT_CURRENCY } from "@/lib/constants";
+import { isAuthRoute } from "@/lib/safe-redirect";
 
 interface Notice {
   type: "success" | "error";
@@ -40,6 +42,9 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const onAuthPage = isAuthRoute(pathname);
+
   const [defaultCurrency, setDefaultCurrency] = useState<string>(DEFAULT_CURRENCY);
   const [isLoadingSettings, setIsLoadingSettings] = useState(true);
   const [isUpdatingCurrency, setIsUpdatingCurrency] = useState(false);
@@ -88,8 +93,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Ignore storage access errors in restricted browsing modes.
     }
+  }, []);
+
+  useEffect(() => {
+    if (onAuthPage) {
+      setIsLoadingSettings(false);
+      return;
+    }
     void refreshSettings();
-  }, [refreshSettings]);
+  }, [onAuthPage, pathname, refreshSettings]);
 
   const saveByokKey = useCallback(
     (key: string) => {
